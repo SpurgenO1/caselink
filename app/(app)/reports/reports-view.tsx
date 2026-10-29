@@ -9,11 +9,12 @@ import { useLookups } from "@/components/hooks/use-lookups";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/fields";
-import { FieldError, Input, Label } from "@/components/ui/input";
+import { Input, Label } from "@/components/ui/input";
 import { AuditVerify } from "@/components/admin/audit-verify";
 import { api } from "@/lib/api-client";
 import type { ReportType } from "@/lib/schemas";
 import { cn, formatDateTime } from "@/lib/utils";
+import { ErrorState, SkeletonLines } from "@/components/ui/states";
 
 type Report = {
   title: string;
@@ -72,7 +73,7 @@ export function ReportsView() {
               onClick={() => setType(c.type)}
               aria-pressed={type === c.type}
               className={cn(
-                "rounded-card border bg-surface p-4 text-left hover:border-accent",
+                "flex flex-col items-start justify-start rounded-card border bg-surface p-4 text-left hover:border-accent",
                 type === c.type ? "border-accent ring-2 ring-accent/20" : "border-line",
               )}
             >
@@ -150,9 +151,9 @@ export function ReportsView() {
         {!ready ? (
           <CardBody><p className="text-sm text-muted">Choose an institution to see its history.</p></CardBody>
         ) : report.error ? (
-          <CardBody><FieldError>{report.error.message}</FieldError></CardBody>
+          <CardBody><ErrorState message={report.error.message} onRetry={() => report.refetch()} /></CardBody>
         ) : !report.data ? (
-          <CardBody><p className="text-muted">Loading…</p></CardBody>
+          <CardBody><SkeletonLines lines={6} /></CardBody>
         ) : (
           <>
             <CardHeader>

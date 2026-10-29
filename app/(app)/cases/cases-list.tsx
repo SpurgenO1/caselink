@@ -16,6 +16,7 @@ import { api } from "@/lib/api-client";
 import { caseStatuses, statusLabel, type CaseStatus } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import type { NextAction } from "@/lib/engines/sla/next-action";
+import { ErrorState, Skeleton } from "@/components/ui/states";
 
 type Row = {
   id: string;
@@ -70,7 +71,7 @@ export function CasesList() {
   };
 
   const query = params.toString();
-  const { data, isLoading, isFetching, error } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["cases", query],
     queryFn: () => api<Page>(`/cases?${query}`),
     placeholderData: keepPreviousData,
@@ -196,9 +197,18 @@ export function CasesList() {
 
       <Card className="overflow-hidden">
         {error ? (
-          <p className="p-6 text-danger">{error.message}</p>
+          <ErrorState className="m-4" message={error.message} onRetry={() => refetch()} />
         ) : isLoading ? (
-          <p className="p-6 text-muted">Loading cases…</p>
+          <div className="divide-y divide-line">
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="flex items-center gap-6 px-4 py-4">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 flex-1" />
+                <Skeleton className="h-5 w-24 rounded-full" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+            ))}
+          </div>
         ) : !data?.rows.length ? (
           <EmptyState icon={FolderOpen} title="No cases match these filters">
             Try a shorter search or clear the filters.
@@ -301,7 +311,7 @@ function FilterChip({
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className={cn(chip, "appearance-none pr-7", selected ? "border-accent bg-accent-soft font-medium text-accent" : "border-line bg-surface text-ink")}
+        className={cn(chip, "max-w-60 appearance-none truncate pr-7", selected ? "border-accent bg-accent-soft font-medium text-accent" : "border-line bg-surface text-ink")}
       >
         <option value="">{label}: any</option>
         {options.map((o) => (

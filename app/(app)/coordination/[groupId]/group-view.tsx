@@ -14,6 +14,7 @@ import { FieldError, Label } from "@/components/ui/input";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { CaseStatus } from "@/lib/schemas";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { ErrorState, PageSkeleton } from "@/components/ui/states";
 
 type Bureau = { id: string; code: string; name: string };
 type Group = {
@@ -55,7 +56,7 @@ const ACTIVITY: Record<string, string> = {
 
 export function GroupView({ id }: { id: string }) {
   const qc = useQueryClient();
-  const { data: g, error, isLoading } = useQuery({
+  const { data: g, error, isLoading, refetch } = useQuery({
     queryKey: ["group", id],
     queryFn: () => api<Group>(`/groups/${id}`),
     refetchInterval: 30_000,
@@ -66,8 +67,8 @@ export function GroupView({ id }: { id: string }) {
     qc.invalidateQueries({ queryKey: ["cases"] });
   };
 
-  if (isLoading) return <p className="text-muted">Loading…</p>;
-  if (error || !g) return <p className="text-danger">{error?.message ?? "Group not found."}</p>;
+  if (isLoading) return <PageSkeleton />;
+  if (error || !g) return <ErrorState message={error?.message ?? "Group not found."} onRetry={() => refetch()} />;
 
   const pending = g.ackRequests.filter((a) => a.status === "PENDING");
   const decided = g.ackRequests.filter((a) => a.status !== "PENDING");

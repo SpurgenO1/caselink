@@ -45,6 +45,7 @@ Then use `postgresql://postgres@localhost:5434/caselink` in `.env`. After a rebo
   npm run typecheck && npm run lint && npm test
   ```
 
+- If you touched anything the demo uses, also run `npm run rehearse` with the app running.
 - Open a pull request and ask one teammate to review. Squash-merge.
 - Pulled someone's branch that adds a migration? Stop `npm run dev`, then run `npm run db:migrate` (or `npm run seed` to reset demo data), then start it again.
 

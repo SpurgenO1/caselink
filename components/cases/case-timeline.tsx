@@ -70,12 +70,21 @@ const EVENT: Record<string, { label: string; icon: LucideIcon }> = {
   ALERT_RESOLVED: { label: "Alert cleared", icon: BellOff },
 };
 
+/** Generic status changes are labelled by the step they reached. */
+const STEP: Partial<Record<CaseStatus, { label: string; icon: LucideIcon }>> = {
+  ASSIGNED: { label: "Officer assigned", icon: UserCheck },
+  UNDER_PROCESS: { label: "Review started", icon: PlayCircle },
+  AWAITING_REPLY: { label: "Notice sent to institution", icon: Mail },
+  DISPOSED: { label: "Disposed", icon: CheckCircle2 },
+};
+
 /** Time-stamped history: who, which bureau, when, remarks. Newest first. */
 export function CaseTimeline({ events }: { events: CaseEvent[] }) {
   return (
     <ol className="relative space-y-5 border-l border-line pl-6">
       {[...events].reverse().map((e) => {
-        const meta = EVENT[e.type] ?? { label: e.type, icon: CircleDot };
+        const step = e.type === "STATUS_CHANGED" && e.toStatus ? STEP[e.toStatus] : undefined;
+        const meta = step ?? EVENT[e.type] ?? { label: e.type, icon: CircleDot };
         const Icon = meta.icon;
         const moved = e.fromStatus && e.toStatus && e.fromStatus !== e.toStatus;
         return (

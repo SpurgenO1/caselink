@@ -4,6 +4,10 @@ One Next.js app and one Postgres database. Every complaint from RB, PGRC and oth
 
 All data in this prototype is fictional.
 
+## Demo day
+
+Follow **[docs/DEMO.md](docs/DEMO.md)**. Before every evaluation, run `npm run rehearse` with the app running. It reseeds, checks all 12 demo steps through the API and reseeds again (use `npm run rehearse -- 2` for two runs in a row).
+
 ## Run it on a laptop (local Postgres)
 
 1. Create an empty database called `caselink` in your local PostgreSQL. It needs the `pg_trgm` extension, which ships with the standard Windows installer.
@@ -86,4 +90,4 @@ Chart colours live in `components/dashboard/chart-colors.ts`. They are the first
 - [x] Phase 3: case groups and the Lead Bureau Protocol (propose / confirm / override), action-conflict warning, observer final actions held as acknowledgement requests, coordination note (pre-filled, sent in-app, PDF), Grievance-to-Regulation Bridge, False Closure Detector
 - [x] Phase 4: `runChecks()` (SLA reminder, breach, escalation ladder, stale assignments, orphan transfers, ping-pong, stale acknowledgements, bridge scan, next action), cron job route with secret header, demo clock (+1 / +7 / +30, reset, run now), notifications bell, SLA rules editor
 - [x] Phase 5: dashboard (needs-your-attention strip, 6 KPI cards that open the filtered list, highlighted overlap, ageing and workload charts with table views, top institutions), Institutions list and Institution 360 (aliases, per-bureau counts, cross-bureau timeline, Timeline Replay slider), 7 reports with CSV / PDF export, Admin thresholds / keywords / users / audit verify
-- [ ] Phase 6: polish
+- [x] Phase 6: loading placeholders and retryable error states on every screen, phone menu, page-level error and not-found screens, tidier seed data and history labels, the demo guide (`docs/DEMO.md`) and `npm run rehearse`, which passes all 12 steps twice in a row

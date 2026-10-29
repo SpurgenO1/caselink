@@ -8,6 +8,7 @@ import { api } from "@/lib/api-client";
 import { roleLabel } from "@/lib/schemas";
 import { cn, formatDate } from "@/lib/utils";
 import { AlertsMenu } from "./alerts-menu";
+import { MobileNav } from "./sidebar";
 import type { Me } from "./use-me";
 
 export function TopBar({ me }: { me?: Me }) {
@@ -37,7 +38,8 @@ export function TopBar({ me }: { me?: Me }) {
   const moved = (me?.clock.offsetDays ?? 0) !== 0;
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-line bg-surface px-6">
+    <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-6">
+      <MobileNav me={me} />
       <form
         role="search"
         className="relative max-w-md flex-1"
@@ -55,22 +57,22 @@ export function TopBar({ me }: { me?: Me }) {
           aria-label="Search"
           className="h-9 w-full rounded-lg border border-line bg-page pr-14 pl-9 text-sm placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
         />
-        <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-line bg-surface px-1.5 text-[11px] text-muted">
+        <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border sm:block border-line bg-surface px-1.5 text-[11px] text-muted">
           Ctrl K
         </kbd>
       </form>
 
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-1 sm:gap-3">
         {me && (
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium",
+              "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap sm:px-3",
               moved ? "bg-pending-bg text-pending" : "bg-page text-muted",
             )}
             title={moved ? `Demo clock moved ${me.clock.offsetDays > 0 ? "+" : ""}${me.clock.offsetDays} days` : "Today"}
           >
             <CalendarClock className="size-3.5" aria-hidden />
-            {moved && <span>Simulated:</span>}
+            {moved && <span className="hidden sm:inline">Simulated:</span>}
             {formatDate(me.clock.now)}
           </span>
         )}
@@ -78,15 +80,15 @@ export function TopBar({ me }: { me?: Me }) {
         <AlertsMenu count={me?.badges.alerts ?? 0} />
 
         {me && (
-          <div className="flex items-center gap-3 border-l border-line pl-3">
-            <div className="text-right leading-tight">
+          <div className="flex items-center gap-2 border-l border-line pl-2 sm:gap-3 sm:pl-3">
+            <div className="hidden text-right leading-tight lg:block">
               <p className="text-sm font-medium">{me.user.name}</p>
               <p className="text-xs text-muted">{roleLabel[me.user.role]}</p>
             </div>
             {(me.user.bureau || me.user.region) && (
               <span
                 className="rounded-md bg-accent-soft px-2 py-1 text-xs font-semibold text-accent"
-                title={me.user.bureau?.name ?? me.user.region?.name}
+                title={`${me.user.name} · ${me.user.bureau?.name ?? me.user.region?.name}`}
               >
                 {me.user.bureau?.code ?? me.user.region?.code}
               </span>

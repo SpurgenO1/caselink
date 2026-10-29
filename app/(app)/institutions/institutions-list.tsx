@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { api } from "@/lib/api-client";
+import { ErrorState, SkeletonLines } from "@/components/ui/states";
 
 type Page = {
   total: number;
@@ -29,7 +30,7 @@ export function InstitutionsList() {
   const page = Number(params.get("page") ?? 1);
 
   const query = params.toString();
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["institutions", "list", query],
     queryFn: () => api<Page>(`/institutions?${query}`),
     placeholderData: keepPreviousData,
@@ -59,9 +60,9 @@ export function InstitutionsList() {
       </form>
       <Card className="overflow-hidden">
         {error ? (
-          <p className="p-6 text-danger">{error.message}</p>
+          <ErrorState className="m-4" message={error.message} onRetry={() => refetch()} />
         ) : isLoading ? (
-          <p className="p-6 text-muted">Loading…</p>
+          <div className="p-6"><SkeletonLines lines={8} /></div>
         ) : !data?.rows.length ? (
           <EmptyState icon={Building2} title="No institution matches">Try part of the name, a district or the Permanent ID.</EmptyState>
         ) : (

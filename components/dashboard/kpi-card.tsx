@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, type LucideIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
 
 /** A stat tile that opens the filtered case list. Colour comes with the icon and the label. */
@@ -34,7 +35,11 @@ export function KpiCard({
         </span>
         <ArrowRight className="size-4 text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
       </div>
-      <p className="mt-3 text-3xl font-semibold tabular-nums">{value ?? "–"}</p>
+      {value === undefined ? (
+        <Skeleton className="mt-3 h-9 w-16" />
+      ) : (
+        <p className="mt-3 text-3xl font-semibold tabular-nums">{value}</p>
+      )}
       <p className="text-sm text-muted">{label}</p>
       {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </Link>

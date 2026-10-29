@@ -12,6 +12,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api-client";
 import { statusLabel, type CaseStatus } from "@/lib/schemas";
 import { cn, formatDate, formatDateTime, isoDateIST } from "@/lib/utils";
+import { ErrorState, PageSkeleton, SkeletonLines } from "@/components/ui/states";
 
 type Bureau = { id: string; code: string; name: string };
 type Institution = {
@@ -47,6 +48,13 @@ const EVENT_LABEL: Record<string, string> = {
   CLOSURE_DOUBTFUL: "Closure doubtful", BRIDGE_SUGGESTED: "Systemic case suggested", SUGGESTIONS_RAISED: "Possible overlap found",
 };
 
+const STEP_LABEL: Partial<Record<CaseStatus, string>> = {
+  ASSIGNED: "Assigned",
+  UNDER_PROCESS: "Review started",
+  AWAITING_REPLY: "Notice sent",
+  DISPOSED: "Disposed",
+};
+
 const DAY = 86_400_000;
 
 export function InstitutionView({ id }: { id: string }) {
@@ -54,8 +62,8 @@ export function InstitutionView({ id }: { id: string }) {
   const inst = useQuery({ queryKey: ["institution", id], queryFn: () => api<Institution>(`/institutions/${id}`) });
   const timeline = useQuery({ queryKey: ["institution", id, "timeline"], queryFn: () => api<TimelineEvent[]>(`/institutions/${id}/timeline`) });
 
-  if (inst.isLoading) return <p className="text-muted">Loading…</p>;
-  if (inst.error || !inst.data) return <p className="text-danger">{inst.error?.message ?? "Institution not found."}</p>;
+  if (inst.isLoading) return <PageSkeleton />;
+  if (inst.error || !inst.data) return <ErrorState message={inst.error?.message ?? "Institution not found."} onRetry={() => inst.refetch()} />;
   const i = inst.data;
   const codes = i.bureaus.map((b) => b.code);
   const color = (code: string) => bureauColor(code, codes);
@@ -126,7 +134,9 @@ export function InstitutionView({ id }: { id: string }) {
                       />
                       <p className="text-sm">
                         <span className="mr-1.5 rounded bg-page px-1.5 py-0.5 text-xs font-semibold" title={e.bureau?.name}>{e.bureau?.code ?? "—"}</span>
-                        <span className="font-medium">{EVENT_LABEL[e.type] ?? e.type}</span>{" "}
+                        <span className="font-medium">
+                          {e.type === "STATUS_CHANGED" && e.toStatus ? STEP_LABEL[e.toStatus] ?? "Status changed" : (EVENT_LABEL[e.type] ?? e.type)}
+                        </span>{" "}
                         <Link href={`/cases/${e.case.id}`} className="text-accent hover:underline">{e.case.caseNo}</Link>
                         {e.toStatus && e.fromStatus !== e.toStatus && <span className="text-muted"> → {statusLabel[e.toStatus]}</span>}
                       </p>
@@ -136,7 +146,7 @@ export function InstitutionView({ id }: { id: string }) {
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-muted">{timeline.isLoading ? "Loading…" : "No activity yet."}</p>
+                timeline.isLoading ? <SkeletonLines lines={6} /> : <p className="text-sm text-muted">No activity yet.</p>
               )}
             </CardBody>
           </Card>
