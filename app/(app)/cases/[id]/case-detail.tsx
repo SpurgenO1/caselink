@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, FileText, GitMerge, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, Download, FileText, GitMerge, Upload } from "lucide-react";
 import { CaseActions } from "@/components/cases/case-actions";
 import { CaseTimeline, type CaseEvent } from "@/components/cases/case-timeline";
 import { LifecycleStepper } from "@/components/cases/lifecycle-stepper";
@@ -52,11 +52,13 @@ type Detail = {
   }[];
   group: {
     id: string;
+    leadConfirmedById: string | null;
     leadBureau: { id: string; code: string; name: string } | null;
     cases: { id: string; caseNo: string; status: CaseStatus; bureau: { code: string; name: string } }[];
   } | null;
   nextAction: NextAction;
   allowedActions: CaseAction[];
+  pendingAck: { id: string; action: string; createdAt: string } | null;
   institutionMatch: { method: string; confidence: number | null; level: "High" | "Medium" | null; reasons: Reason[] } | null;
   pendingSuggestions: { id: string; type: SuggestionType; confidence: number; other: { id: string; caseNo: string; bureau: { name: string } } | null }[];
 };
@@ -102,6 +104,24 @@ export function CaseDetail({ id }: { id: string }) {
       </header>
 
       {c.pendingSuggestions.length > 0 && <OverlapBanner suggestions={c.pendingSuggestions} />}
+      {c.pendingAck && (
+        <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border border-pending/30 bg-pending-bg p-4" role="status">
+          <p className="flex items-center gap-2 text-sm">
+            <Clock className="size-4 text-pending" aria-hidden />
+            <span>
+              <span className="font-semibold text-pending">
+                {c.pendingAck.action === "DISPOSE" ? "Disposal" : "Transfer"} held for acknowledgement.
+              </span>{" "}
+              {c.group?.leadBureau?.name} leads the linked cases and must acknowledge it first (asked {formatDateTime(c.pendingAck.createdAt)}).
+            </span>
+          </p>
+          {c.group && (
+            <Link href={`/coordination/${c.group.id}`} className="text-sm font-medium text-pending underline underline-offset-2">
+              Open coordination group
+            </Link>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
@@ -218,6 +238,18 @@ export function CaseDetail({ id }: { id: string }) {
                       </span>
                     </li>
                   ))}
+                  <li className="border-t border-line pt-3 text-xs text-muted">
+                    {c.group.leadBureau
+                      ? `Lead bureau: ${c.group.leadBureau.name}${c.group.leadConfirmedById ? "" : " (proposed, awaiting confirmation)"}. This case is ${
+                          c.group.leadBureau.id === c.bureau.id ? "the lead" : "an observer"
+                        }.`
+                      : "No lead bureau yet."}
+                  </li>
+                  <li>
+                    <Link href={`/coordination/${c.group.id}`} className="text-sm font-medium text-accent hover:underline">
+                      Open coordination group
+                    </Link>
+                  </li>
                 </ul>
               ) : (
                 <p className="flex gap-2 text-sm text-muted">
@@ -342,7 +374,11 @@ function Transfers({ c }: { c: Detail }) {
 
 function OverlapBanner({ suggestions }: { suggestions: Detail["pendingSuggestions"] }) {
   const overlaps = suggestions.filter((s) => s.type === "OVERLAP");
-  const title = overlaps.length > 0 ? "Potential Overlapping Cases – Coordination Required" : "Possible duplicate";
+  const doubtful = suggestions.some((s) => s.type === "FALSE_CLOSURE");
+  const title = overlaps.length > 0
+    ? "Potential Overlapping Cases – Coordination Required"
+    : doubtful ? "Doubtful closure – review needed" : "Possible duplicate";
+  const verb = { OVERLAP: "May overlap with", DUPLICATE: "May duplicate", FALSE_CLOSURE: "Re-complaint linked to", BRIDGE: "Part of a cluster with" } as const;
   return (
     <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-card border border-overlap/30 bg-overlap-bg p-4" role="status">
       <div>
@@ -352,7 +388,7 @@ function OverlapBanner({ suggestions }: { suggestions: Detail["pendingSuggestion
         <ul className="mt-1 text-sm">
           {suggestions.map((s) => (
             <li key={s.id}>
-              {s.type === "OVERLAP" ? "May overlap with" : "May duplicate"}{" "}
+              {verb[s.type]}{" "}
               {s.other ? (
                 <Link href={`/cases/${s.other.id}`} className="font-medium text-accent hover:underline">{s.other.caseNo}</Link>
               ) : "another case"}

@@ -10,6 +10,7 @@ import { eventHash, GENESIS_HASH } from "../lib/engines/audit/hash";
 import { addDays, clearClockCache, now, toDateOnly } from "../lib/clock";
 import { authMode } from "../lib/session";
 import { createSupabaseAdminClient } from "../lib/supabase/admin";
+import { scanBridge } from "../lib/services/bridge";
 
 const prisma = new PrismaClient();
 
@@ -526,6 +527,11 @@ async function main() {
     return row;
   });
   await prisma.caseEvent.createMany({ data: chained });
+
+  // The 12 Vaigai fee-refund complaints already form a cluster: raise the bridge card now,
+  // through the same code the app uses, so demo step 8 is ready.
+  const bridged = await scanBridge(prisma, defaultSettings.detection, today);
+  console.log(`Bridge suggestions raised: ${bridged}`);
 
   const counts = await Promise.all([
     prisma.institution.count(), prisma.case.count(), prisma.caseEvent.count(), prisma.user.count(),

@@ -80,9 +80,20 @@ export type RecordActionInput = z.infer<typeof RecordActionInput>;
 
 export const AssignInput = z.object({ assigneeId: z.string().uuid(), remarks: optional(remarks) });
 
+/**
+ * Sent again after the officer has seen the "linked case still open" warning (action conflict).
+ * The reason is required then and goes into the history.
+ */
+const conflictAck = {
+  confirmConflict: z.boolean().optional(),
+  conflictReason: optional(z.string().trim().min(10, "Explain why in at least 10 characters").max(2000)),
+};
+export type ConflictAck = { confirmConflict?: boolean; conflictReason?: string };
+
 export const TransferInput = z.object({
   toBureauId: z.string().uuid("Choose a bureau"),
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(2000),
+  ...conflictAck,
 });
 
 export const AcceptInput = z.object({ remarks: optional(remarks) });
@@ -90,6 +101,7 @@ export const AcceptInput = z.object({ remarks: optional(remarks) });
 export const DisposeInput = z.object({
   outcome: z.string().trim().min(10, "Record the outcome in at least 10 characters").max(2000),
   remarks: optional(remarks),
+  ...conflictAck,
 });
 
 export const ReopenInput = z.object({
@@ -103,3 +115,22 @@ export const SuggestionListQuery = z.object({
 });
 
 export const DecideSuggestionInput = z.object({ remarks: optional(remarks) });
+
+export const ReviewClosureInput = z.object({
+  reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(2000),
+});
+
+// ---------- coordination ----------
+
+export const ProposeLeadInput = z.object({ bureauId: z.string().uuid("Choose a bureau"), remarks: optional(remarks) });
+export const ConfirmLeadInput = z.object({
+  /** Senior management may override the proposal with another involved bureau. */
+  bureauId: optional(z.string().uuid()),
+  remarks: optional(remarks),
+});
+export const AckDecisionInput = z.object({ remarks: optional(remarks) });
+export const SendNoteInput = z.object({
+  toBureauId: z.string().uuid("Choose a bureau"),
+  body: z.string().trim().min(20, "The note is too short").max(20_000),
+});
+export const NoteDraftQuery = z.object({ to: optional(z.string().uuid()) });

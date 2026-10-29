@@ -1,6 +1,12 @@
 import {
+  AlertTriangle,
   ArrowLeftRight,
   CheckCircle2,
+  Clock,
+  Layers,
+  ShieldCheck,
+  ShieldX,
+  Users,
   CircleDot,
   FilePlus2,
   FileUp,
@@ -49,6 +55,15 @@ const EVENT: Record<string, { label: string; icon: LucideIcon }> = {
   SUGGESTIONS_RAISED: { label: "Possible overlap found", icon: GitMerge },
   LINKED: { label: "Linked with another case", icon: Link2 },
   NOT_RELATED: { label: "Marked not related", icon: Unlink },
+  LEAD_PROPOSED: { label: "Lead bureau proposed", icon: Users },
+  LEAD_CONFIRMED: { label: "Lead bureau confirmed", icon: Users },
+  ACK_REQUESTED: { label: "Final action held for the lead bureau", icon: Clock },
+  ACK_APPROVED: { label: "Lead bureau acknowledged", icon: ShieldCheck },
+  ACK_OVERRIDDEN: { label: "Senior management acknowledged", icon: ShieldCheck },
+  ACK_REJECTED: { label: "Lead bureau did not agree", icon: ShieldX },
+  NOTE_SENT: { label: "Coordination note sent", icon: Mail },
+  CLOSURE_DOUBTFUL: { label: "Closure marked doubtful", icon: AlertTriangle },
+  BRIDGE_SUGGESTED: { label: "Systemic case suggested", icon: Layers },
 };
 
 /** Time-stamped history: who, which bureau, when, remarks. Newest first. */

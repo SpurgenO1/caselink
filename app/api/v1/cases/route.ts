@@ -8,5 +8,5 @@ export const GET = route(async (req) => listCases(await requireUser(), parseQuer
 export const POST = route(async (req) => {
   const user = await requireUser();
   const created = await createCase(user, await parseBody(req, CreateCaseInput));
-  return { id: created.id, caseNo: created.caseNo };
+  return { id: created.id, caseNo: created.caseNo, suggestions: created.suggestions };
 });

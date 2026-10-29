@@ -49,11 +49,15 @@ Follow the Hosting section of the blueprint. In short:
 
 The officer types the institution as written. `GET /api/v1/institutions/match` normalizes it and asks Postgres (`pg_trgm`) for similar names and confirmed aliases. Each candidate gets name similarity × 80, plus 20 for the same pincode, 10 for the same district, 10 for the same email domain and 10 for the same phone, capped at 100. High is 75+, Medium is 50–74, and anything lower is hidden. All of these numbers live in `settings.matching`. The blueprint suggested × 50 for the name, but then a name-only match could never reach High, so the default is 80. When the case is saved, `lib/engines/matching/relations.ts` compares it with the institution's other cases and raises Overlap or Duplicate suggestions, each with its reasons. Pressing **Link** puts both cases in one group, proposes a lead bureau and saves the new spelling as an alias. **Not related** is remembered, so that pair is never suggested again.
 
+## Coordination in one paragraph
+
+Linked cases form a **case group** with one lead bureau. An officer proposes the lead; the default is RB if it has started action, otherwise the bureau with the earliest case. Senior management confirms or overrides it. When an officer disposes or transfers a case whose group still has an open case in another bureau, the API answers `409 ACTION_CONFLICT` and the screen shows a warning that needs a reason. If the officer's bureau is an **observer**, the action is not done: it becomes an **acknowledgement request** for the lead bureau. When the lead (or senior management) acknowledges it, the held action runs with the original officer recorded as the actor. The **bridge** scan (after each PGRC save, and in the seed) suggests a systemic RB case when 10+ PGRC complaints share an institution and issue within 60 days. The **false-closure** check flags a closure as doubtful when a complaint on the same issue arrives within 30 days of disposal. Every number lives in `settings.detection`.
+
 ## Planted demo scenarios (seed)
 
 - **Overlap**: Thamirabarani Institute of Technology has an open RB case ("Thamirabarani Inst. of Tech.") and an open PGRC case ("Tamirabarani Institute of Technology"). Neither complaint cites the Permanent ID.
 - **Decoy**: Thamira Polytechnic College is in the same city with a similar name, so the matching has to explain itself.
-- **Bridge**: 12 PGRC fee-refund complaints against Vaigai College of Engineering within about 36 days. RB has no case on it.
+- **Bridge**: 12 PGRC fee-refund complaints against Vaigai College of Engineering within about 36 days. RB has no case on it. The seed raises the bridge card, so it is waiting in RB's Overlaps inbox.
 - **False closure**: a PGRC "certificate withheld" case at Sahyadri Institute of Management, disposed 10 days ago. Re-complaint to type in live:
   > Institution: Sahyadri Institute of Mgmt, Pune · Category: Certificate withheld
   > "I complained earlier and the case was closed, but Sahyadri Institute of Management still has not returned my MBA degree certificate and marksheets. Please direct release of certificate."
@@ -67,7 +71,7 @@ The officer types the institution as written. `GET /api/v1/institutions/match` n
 - [x] Phase 0: schema (18 tables), migration, seed, clock, audit chain, auth (Supabase or local), login, app shell, `/status`
 - [x] Phase 1: cases list (search, 6 filter chips, saved views, paging), 3-step registration, case detail (stepper, next action, timeline, documents, fingerprint, transfers), assign / start / notice / reply / remark / transfer / accept / dispose / reopen
 - [x] Phase 2: live "Did you mean…" institution matching (pg_trgm + pincode / district / email / phone clues, with reasons), rule-based complaint fingerprint (editable chips), overlap and duplicate detection on save, overlaps inbox with Link / Not related, case groups with a proposed lead bureau, alias learning
-- [ ] Phase 3: coordination
+- [x] Phase 3: case groups and the Lead Bureau Protocol (propose / confirm / override), action-conflict warning, observer final actions held as acknowledgement requests, coordination note (pre-filled, sent in-app, PDF), Grievance-to-Regulation Bridge, False Closure Detector
 - [ ] Phase 4: alerts and SLA
 - [ ] Phase 5: dashboard, Institution 360, reports, admin
 - [ ] Phase 6: polish
