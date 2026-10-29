@@ -45,6 +45,10 @@ Follow the Hosting section of the blueprint. In short:
 - `lib/clock.ts`: `now()` = real time + `settings.clock_offset_days`. Never call `new Date()` for "now".
 - `lib/engines/audit/*`: every write appends a hash-chained `case_events` row. `verifyChain()` recomputes it.
 
+## Matching in one paragraph
+
+The officer types the institution as written. `GET /api/v1/institutions/match` normalizes it and asks Postgres (`pg_trgm`) for similar names and confirmed aliases. Each candidate gets name similarity × 80, plus 20 for the same pincode, 10 for the same district, 10 for the same email domain and 10 for the same phone, capped at 100. High is 75+, Medium is 50–74, and anything lower is hidden. All of these numbers live in `settings.matching`. The blueprint suggested × 50 for the name, but then a name-only match could never reach High, so the default is 80. When the case is saved, `lib/engines/matching/relations.ts` compares it with the institution's other cases and raises Overlap or Duplicate suggestions, each with its reasons. Pressing **Link** puts both cases in one group, proposes a lead bureau and saves the new spelling as an alias. **Not related** is remembered, so that pair is never suggested again.
+
 ## Planted demo scenarios (seed)
 
 - **Overlap**: Thamirabarani Institute of Technology has an open RB case ("Thamirabarani Inst. of Tech.") and an open PGRC case ("Tamirabarani Institute of Technology"). Neither complaint cites the Permanent ID.
@@ -62,7 +66,7 @@ Follow the Hosting section of the blueprint. In short:
 
 - [x] Phase 0: schema (18 tables), migration, seed, clock, audit chain, auth (Supabase or local), login, app shell, `/status`
 - [x] Phase 1: cases list (search, 6 filter chips, saved views, paging), 3-step registration, case detail (stepper, next action, timeline, documents, fingerprint, transfers), assign / start / notice / reply / remark / transfer / accept / dispose / reopen
-- [ ] Phase 2: matching
+- [x] Phase 2: live "Did you mean…" institution matching (pg_trgm + pincode / district / email / phone clues, with reasons), rule-based complaint fingerprint (editable chips), overlap and duplicate detection on save, overlaps inbox with Link / Not related, case groups with a proposed lead bureau, alias learning
 - [ ] Phase 3: coordination
 - [ ] Phase 4: alerts and SLA
 - [ ] Phase 5: dashboard, Institution 360, reports, admin

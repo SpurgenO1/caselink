@@ -48,6 +48,12 @@ Then use `postgresql://postgres@localhost:5434/caselink` in `.env`. After a rebo
 - Open a pull request and ask one teammate to review. Squash-merge.
 - Pulled someone's branch that adds a migration? Stop `npm run dev`, then run `npm run db:migrate` (or `npm run seed` to reset demo data), then start it again.
 
+## Windows gotchas
+
+- `npx prisma generate` fails with `EPERM … query_engine-windows.dll.node`: a running `npm run dev` is holding the file. Stop it (check Task Manager for leftover `node.exe`), generate, then start again.
+- Don't run `npm run build` while `npm run dev` is running. They share `.next/`. If the dev server starts returning 500, stop it, delete `.next`, and start it again.
+- Hindi or other non-Latin text sent with `curl -d` from Git Bash can arrive garbled. Put the body in a UTF-8 file and use `--data-binary @file.json`.
+
 ## Changing the database
 
 1. Edit `prisma/schema.prisma`.

@@ -229,6 +229,8 @@ model Case {
   slaDueOn           DateTime?  @map("sla_due_on") @db.Date
   disposedOn         DateTime?  @map("disposed_on") @db.Date
   outcome            String?
+  /// How the institution was matched when the case was saved: { method, confidence, reasons }.
+  institutionMatch   Json?      @map("institution_match")
   /// Computed by the SLA check: { reason, who, action }.
   nextAction         Json?      @map("next_action")
   groupId            String?    @map("group_id") @db.Uuid

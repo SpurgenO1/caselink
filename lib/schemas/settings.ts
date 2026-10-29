@@ -28,6 +28,17 @@ export const DetectionSettings = z.object({
   staleAssignedDays: z.number().int().positive(),
   /** Days an institution gets to answer a notice before "send reminder" shows. */
   replyDueDays: z.number().int().positive().default(15),
+  /** Points that make up a duplicate / overlap suggestion's confidence (0-100). */
+  relationWeights: z
+    .object({
+      sameInstitution: z.number(),
+      sameIssue: z.number(),
+      within30Days: z.number(),
+      sameCourseOrAmount: z.number(),
+    })
+    .default({ sameInstitution: 50, sameIssue: 25, within30Days: 15, sameCourseOrAmount: 10 }),
+  /** At most this many duplicate or overlap suggestions are raised for one new case. */
+  maxSuggestionsPerCase: z.number().int().positive().default(5),
 });
 
 export const FingerprintSettings = z.object({
@@ -53,7 +64,11 @@ export const defaultSettings: { [K in SettingKey]: SettingValue<K> } = {
   matching: {
     trgmThreshold: 0.35,
     candidateLimit: 5,
-    weights: { nameSimilarity: 50, pincode: 20, district: 10, emailDomain: 10, phone: 10 },
+    // Blueprint said name x 50, but then a name-only match can never reach High (75), and the
+    // demo's "Tamirabarani Inst of Tech" (86% similar) would score 43 and be hidden. With 80 an
+    // exact name is High, a close spelling is Medium until the pincode or district agrees, and a
+    // generic "... Institute of Technology" lookalike (about 50% similar) stays hidden. Capped at 100.
+    weights: { nameSimilarity: 80, pincode: 20, district: 10, emailDomain: 10, phone: 10 },
     confidence: { high: 75, medium: 50 },
     abbreviations: {
       engg: "engineering",
@@ -79,6 +94,8 @@ export const defaultSettings: { [K in SettingKey]: SettingValue<K> } = {
     pingPongTransfers: 3,
     staleAssignedDays: 3,
     replyDueDays: 15,
+    relationWeights: { sameInstitution: 50, sameIssue: 25, within30Days: 15, sameCourseOrAmount: 10 },
+    maxSuggestionsPerCase: 5,
   },
   fingerprint: {
     issueKeywords: {

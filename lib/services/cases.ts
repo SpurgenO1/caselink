@@ -6,6 +6,10 @@ import { addDays, daysBetween, now, toDateOnly } from "@/lib/clock";
 import { logEvent } from "@/lib/engines/audit/log";
 import { slaDueDate } from "@/lib/engines/sla/due";
 import { computeNextAction } from "@/lib/engines/sla/next-action";
+import { extractFingerprint } from "@/lib/engines/matching/fingerprint";
+import { matchInstitution } from "@/lib/engines/matching/match";
+import { findRelations, type Relation } from "@/lib/engines/matching/relations";
+import { raiseAlerts } from "@/lib/services/alerts";
 import { getSetting } from "@/lib/services/settings";
 import {
   actionLabel,
@@ -14,7 +18,9 @@ import {
   statusLabel,
   type CaseAction,
   type CaseListQuery,
+  type CasePreviewInput,
   type CreateCaseInput,
+  type FingerprintInput,
   type RecordActionInput,
 } from "@/lib/schemas";
 
@@ -157,7 +163,7 @@ export async function getCase(user: CurrentUser, id: string) {
   });
   if (!c) throw errors.notFound("Case");
 
-  const [allTransfers, detection] = await Promise.all([
+  const [allTransfers, detection, suggestions] = await Promise.all([
     prisma.transfer.findMany({
       where: { caseId: id },
       orderBy: { sentAt: "asc" },
@@ -168,6 +174,14 @@ export async function getCase(user: CurrentUser, id: string) {
       },
     }),
     getSetting("detection"),
+    prisma.suggestion.findMany({
+      where: { status: "PENDING", OR: [{ caseAId: id }, { caseBId: id }] },
+      select: {
+        id: true, type: true, confidence: true,
+        caseA: { select: { id: true, caseNo: true, bureau: { select: { name: true } } } },
+        caseB: { select: { id: true, caseNo: true, bureau: { select: { name: true } } } },
+      },
+    }),
   ]);
   const today = toDateOnly(await now());
   const kase = { bureauId: c.bureauId, regionId: c.institution?.regionId ?? null };
@@ -175,6 +189,12 @@ export async function getCase(user: CurrentUser, id: string) {
   return {
     ...c,
     transfers: allTransfers,
+    pendingSuggestions: suggestions.map((sg) => ({
+      id: sg.id,
+      type: sg.type,
+      confidence: sg.confidence,
+      other: sg.caseA.id === id ? sg.caseB : sg.caseA,
+    })),
     flags: withComputedFlags(c, today),
     ageDays: daysBetween(c.receivedOn, c.disposedOn ?? today),
     nextAction: nextActionFor(c, today, detection),
@@ -255,8 +275,57 @@ async function transition(tx: Tx, user: CurrentUser, c: Locked, action: CaseActi
   return updated;
 }
 
-function categoryIssue(category: string) {
-  return category === "Approval conditions" ? "other" : category.toLowerCase();
+// ---------- registration, with matching ----------
+
+type MatchFacts = {
+  rawInstitutionName: string;
+  institutionId?: string;
+  description?: string;
+  category?: string;
+  pincode?: string;
+  district?: string;
+  fingerprint?: FingerprintInput;
+};
+
+/** Fingerprint, institution candidates and the picked institution's evidence, shared by preview and save. */
+async function analyse(user: CurrentUser, f: MatchFacts, at: Date) {
+  const [matching, fpCfg] = await Promise.all([getSetting("matching"), getSetting("fingerprint")]);
+  const extracted = extractFingerprint(`${f.rawInstitutionName}\n${f.description ?? ""}`, fpCfg, {
+    category: f.category,
+    maxYear: at.getUTCFullYear(),
+  });
+  const fingerprint = f.fingerprint ?? extracted;
+  const candidates = await matchInstitution(
+    { name: f.rawInstitutionName, pincode: f.pincode, district: f.district, text: f.description, regionId: regionScope(user) },
+    matching,
+  );
+  const picked = f.institutionId ? candidates.find((c) => c.institution.id === f.institutionId) : undefined;
+  const institutionMatch = f.institutionId
+    ? { method: "officer_confirmed", confidence: picked?.confidence ?? null, level: picked?.level ?? null, reasons: picked?.reasons ?? [] }
+    : null;
+  return { fingerprint, extracted, candidates, institutionMatch, matching };
+}
+
+export async function previewCase(user: CurrentUser, input: CasePreviewInput) {
+  const at = await now();
+  const { fingerprint, extracted, candidates, matching } = await analyse(user, input, at);
+  const bureauId = OFFICER_ROLES.includes(user.role) ? user.bureau?.id : input.bureauId;
+  const relations =
+    input.institutionId && bureauId
+      ? await findRelations(
+          prisma,
+          {
+            institutionId: input.institutionId,
+            bureauId,
+            receivedOn: input.receivedOn ? new Date(input.receivedOn) : toDateOnly(at),
+            rawInstitutionName: input.rawInstitutionName,
+            fingerprint,
+          },
+          await getSetting("detection"),
+          matching,
+        )
+      : [];
+  return { fingerprint: extracted, candidates, relations };
 }
 
 export async function createCase(user: CurrentUser, input: CreateCaseInput) {
@@ -269,7 +338,12 @@ export async function createCase(user: CurrentUser, input: CreateCaseInput) {
   const at = await now();
   const receivedOn = new Date(input.receivedOn);
   // One day of slack: India is ahead of UTC, so "today" in IST can be tomorrow in UTC.
-  if (receivedOn > addDays(toDateOnly(at), 1)) throw errors.badRequest("Received date cannot be in the future.", { receivedOn: "Cannot be in the future" });
+  if (receivedOn > addDays(toDateOnly(at), 1)) {
+    throw errors.badRequest("Received date cannot be in the future.", { receivedOn: "Cannot be in the future" });
+  }
+
+  const { fingerprint, institutionMatch, matching } = await analyse(user, input, at);
+  const detection = await getSetting("detection");
 
   return prisma.$transaction(async (tx) => {
     const bureau = await tx.bureau.findUnique({ where: { id: bureauId } });
@@ -306,11 +380,19 @@ export async function createCase(user: CurrentUser, input: CreateCaseInput) {
         lastActionText: "Case registered.",
         slaDueOn: slaDue,
         expectedDisposalOn: slaDue,
+        institutionMatch: institutionMatch ?? undefined,
       },
     });
-    // Phase 2 replaces this with the rule-based fingerprint extracted from the text.
     await tx.caseFingerprint.create({
-      data: { caseId: created.id, issueType: categoryIssue(input.category), year: receivedOn.getUTCFullYear() },
+      data: {
+        caseId: created.id,
+        issueType: fingerprint.issueType,
+        year: fingerprint.year,
+        course: fingerprint.course,
+        amount: fingerprint.amount,
+        remedy: fingerprint.remedy,
+        editedById: input.fingerprint ? user.id : null,
+      },
     });
     await logEvent(tx, {
       type: "CREATED",
@@ -320,11 +402,76 @@ export async function createCase(user: CurrentUser, input: CreateCaseInput) {
       bureauId,
       toStatus: "RECEIVED",
       remarks: "Case registered.",
-      payload: { caseNo, source: input.source, rawInstitutionName: input.rawInstitutionName },
+      payload: { caseNo, source: input.source, rawInstitutionName: input.rawInstitutionName, institutionMatch },
       at,
     });
-    return created;
+
+    const relations = created.institutionId
+      ? await findRelations(
+          tx,
+          {
+            id: created.id,
+            institutionId: created.institutionId,
+            bureauId,
+            receivedOn: created.receivedOn,
+            rawInstitutionName: created.rawInstitutionName,
+            fingerprint,
+          },
+          detection,
+          matching,
+        )
+      : [];
+    if (relations.length) await raiseSuggestions(tx, created, bureau, relations, at);
+
+    return { ...created, suggestions: relations.length };
   }, TX_OPTIONS);
+}
+
+/** Records each relation as a pending suggestion, alerts the bureaus involved, and logs it. */
+async function raiseSuggestions(
+  tx: Tx,
+  created: { id: string; caseNo: string; institutionId: string | null },
+  bureau: { id: string; name: string },
+  relations: Relation[],
+  at: Date,
+) {
+  for (const r of relations) {
+    const s = await tx.suggestion.create({
+      data: {
+        type: r.type,
+        caseAId: created.id,
+        caseBId: r.other.id,
+        institutionId: created.institutionId,
+        confidence: r.confidence,
+        reasons: r.reasons,
+      },
+    });
+    const title = r.type === "OVERLAP" ? "Potential overlapping cases – coordination required" : "Possible duplicate";
+    const bureaus = r.type === "OVERLAP" ? [bureau.id, r.other.bureau.id] : [bureau.id];
+    await raiseAlerts(
+      tx,
+      bureaus.map((b) => ({
+        type: r.type,
+        level: r.type === "OVERLAP" ? ("WARNING" as const) : ("INFO" as const),
+        dedupeKey: `suggestion:${s.id}:${b}`,
+        caseId: b === bureau.id ? created.id : r.other.id,
+        bureauId: b,
+        message: `${title}: ${created.caseNo} and ${r.other.caseNo} (${r.confidence}% confidence).`,
+      })),
+    );
+  }
+  // Raised by the system, so no actor; the officer decides in the overlaps inbox.
+  await logEvent(tx, {
+    type: "SUGGESTIONS_RAISED",
+    caseId: created.id,
+    institutionId: created.institutionId,
+    bureauId: bureau.id,
+    remarks: relations
+      .map((r) => `${r.type === "OVERLAP" ? "Possible overlap" : "Possible duplicate"} with ${r.other.caseNo}`)
+      .join("; "),
+    payload: { relations: relations.map((r) => ({ type: r.type, caseId: r.other.id, confidence: r.confidence })) },
+    at,
+  });
 }
 
 export async function assignCase(user: CurrentUser, id: string, assigneeId: string, remarks?: string) {

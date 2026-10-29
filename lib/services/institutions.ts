@@ -1,7 +1,9 @@
 import { prisma } from "@/lib/db";
+import { matchInstitution } from "@/lib/engines/matching/match";
+import { getSetting } from "@/lib/services/settings";
 import { regionScope, type CurrentUser } from "@/lib/auth";
 
-/** Plain text search by name, Permanent ID or district. Phase 2 adds fuzzy matching with reasons. */
+/** Plain text search by name, Permanent ID or district (institution lists and lookups). */
 export async function searchInstitutions(user: CurrentUser, q: string) {
   const text = { contains: q, mode: "insensitive" as const };
   const region = regionScope(user);
@@ -17,4 +19,9 @@ export async function searchInstitutions(user: CurrentUser, q: string) {
       region: { select: { code: true } },
     },
   });
+}
+
+/** Fuzzy "Did you mean…" candidates with confidence and reasons. */
+export async function matchForUser(user: CurrentUser, q: { name: string; pincode?: string; district?: string }) {
+  return matchInstitution({ ...q, regionId: regionScope(user) }, await getSetting("matching"));
 }

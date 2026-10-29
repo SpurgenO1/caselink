@@ -10,6 +10,8 @@ export type Lookups = {
   officers: { id: string; name: string; role: Role; bureauId: string | null; regionId: string | null }[];
   categories: string[];
   sources: string[];
+  issueTypes: string[];
+  remedies: string[];
 };
 
 export function useLookups() {
