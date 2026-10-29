@@ -49,6 +49,6 @@
     "seed": "tsx --env-file=.env prisma/seed.ts"
   },
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   }
 }
