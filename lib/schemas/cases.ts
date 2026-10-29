@@ -16,6 +16,8 @@ export const CaseListQuery = z.object({
   from: optional(isoDate),
   to: optional(isoDate),
   view: optional(z.enum(caseViews)),
+  /** Dashboard KPI buckets: pending = received + assigned, etc. */
+  bucket: optional(z.enum(["pending", "underProcess", "transferred", "disposed"])),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(25),
 });

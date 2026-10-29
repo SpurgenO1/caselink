@@ -57,6 +57,14 @@ Linked cases form a **case group** with one lead bureau. An officer proposes the
 
 `lib/engines/sla/check.ts` (`runChecks()`) works out every timed alert and flag from scratch each run, using `clock.now()`. It raises what is new, reopens what is true again, resolves what has cleared, and logs each change. That makes it safe to run hourly, after every clock move, and after **Reset**, so the demo can be rehearsed any number of times. It runs in three ways: Supabase `pg_cron` calls `POST /api/v1/jobs/sla-check` with the `x-job-secret` header (see `prisma/sql/02-cron-sla-check.sql`), Admin → **Run SLA check now**, and automatically after **+1 / +7 / +30 days** or **Reset**. While the clock is moved, the date pill in the top bar is amber. A fresh seed has no deadline alerts until the first check runs.
 
+## Charts
+
+Chart colours live in `components/dashboard/chart-colors.ts`. They are the first three slots of a palette that passes colour-blind checks for every pair. The app's status-badge colours are deliberately not reused as chart series: blue and violet fail that check. Every chart has a legend or a title naming its one series, value labels, a hover tooltip and a **Show as table** view.
+
+## Timeline Replay
+
+`GET /api/v1/institutions/:id/replay?date=YYYY-MM-DD` rebuilds, at the end of that day in India time, which of the institution's cases had been received, their status (the last `case_events.to_status` up to then) and which bureau held them (from `transfers`). Nothing is stored per day; it is all derived from the hash-chained history.
+
 ## Planted demo scenarios (seed)
 
 - **Overlap**: Thamirabarani Institute of Technology has an open RB case ("Thamirabarani Inst. of Tech.") and an open PGRC case ("Tamirabarani Institute of Technology"). Neither complaint cites the Permanent ID.
@@ -77,5 +85,5 @@ Linked cases form a **case group** with one lead bureau. An officer proposes the
 - [x] Phase 2: live "Did you mean…" institution matching (pg_trgm + pincode / district / email / phone clues, with reasons), rule-based complaint fingerprint (editable chips), overlap and duplicate detection on save, overlaps inbox with Link / Not related, case groups with a proposed lead bureau, alias learning
 - [x] Phase 3: case groups and the Lead Bureau Protocol (propose / confirm / override), action-conflict warning, observer final actions held as acknowledgement requests, coordination note (pre-filled, sent in-app, PDF), Grievance-to-Regulation Bridge, False Closure Detector
 - [x] Phase 4: `runChecks()` (SLA reminder, breach, escalation ladder, stale assignments, orphan transfers, ping-pong, stale acknowledgements, bridge scan, next action), cron job route with secret header, demo clock (+1 / +7 / +30, reset, run now), notifications bell, SLA rules editor
-- [ ] Phase 5: dashboard, Institution 360, reports, admin
+- [x] Phase 5: dashboard (needs-your-attention strip, 6 KPI cards that open the filtered list, highlighted overlap, ageing and workload charts with table views, top institutions), Institutions list and Institution 360 (aliases, per-bureau counts, cross-bureau timeline, Timeline Replay slider), 7 reports with CSV / PDF export, Admin thresholds / keywords / users / audit verify
 - [ ] Phase 6: polish
