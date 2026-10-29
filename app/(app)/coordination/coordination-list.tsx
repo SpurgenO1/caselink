@@ -31,7 +31,7 @@ export function CoordinationList() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader eyebrow="Lead bureau protocol"
         title="Coordination"
         description="Linked cases about one institution. One bureau leads; the others observe and coordinate before final actions."
       />

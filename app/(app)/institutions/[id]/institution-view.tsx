@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, History, Link2, Mail, MapPin, Network, Phone, Users } from "lucide-react";
 import { ResponsivenessDetail, type ResponsivenessInfo } from "@/components/institutions/responsiveness";
+import { Seal } from "@/components/brand/seal";
 import { useMe } from "@/components/layout/use-me";
 import { bureauColor } from "@/components/dashboard/chart-colors";
 import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api-client";
 import { statusLabel, type CaseStatus } from "@/lib/schemas";
@@ -83,29 +83,36 @@ export function InstitutionView({ id }: { id: string }) {
         <ArrowLeft className="size-4" aria-hidden /> All institutions
       </Link>
 
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{i.name}</h1>
-          <p className="mt-1 text-sm text-muted">
-            Permanent ID <span className="font-medium text-ink">{i.permanentId}</span> · {i.region?.name}
-            {i.trust && <> · run by {i.trust.name}</>}
-          </p>
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-            <span className="inline-flex items-center gap-1"><MapPin className="size-3.5" aria-hidden /> {i.address}, {i.district}, {i.state} {i.pincode}</span>
-            {i.emailDomain && <span className="inline-flex items-center gap-1"><Mail className="size-3.5" aria-hidden /> {i.emailDomain}</span>}
-            {i.phone && <span className="inline-flex items-center gap-1"><Phone className="size-3.5" aria-hidden /> {i.phone}</span>}
-          </p>
+      <header className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+        <div className="guilloche relative flex flex-wrap items-end justify-between gap-4 px-6 py-5 text-white">
+          <div className="relative z-10">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-saffron uppercase">Institution 360 · {i.region?.name}</p>
+            <h1 className="mt-1.5 text-[26px] leading-tight font-semibold">{i.name}</h1>
+            <p className="mt-1 text-sm text-navy-ink/85">
+              Permanent ID <span className="font-mono font-medium text-white">{i.permanentId}</span>
+              {i.trust && <> · run by {i.trust.name}</>}
+            </p>
+          </div>
+          {group && (
+            <Link
+              href={`/coordination/${group.id}`}
+              className="relative z-10 inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-navy shadow-sm transition hover:bg-accent-soft"
+            >
+              <Users className="size-4" aria-hidden /> Open linked group ({group._count.cases} cases)
+            </Link>
+          )}
+          <Seal className="pointer-events-none absolute -top-12 right-40 size-48 text-white/[0.05]" title="" />
         </div>
-        {group && (
-          <Link href={`/coordination/${group.id}`} className={buttonVariants({ variant: "primary" })}>
-            <Users className="size-4" aria-hidden /> Open linked group ({group._count.cases} cases)
-          </Link>
-        )}
+        <p className="flex flex-wrap gap-x-6 gap-y-1 px-6 py-3 text-sm text-muted">
+          <span className="inline-flex items-center gap-1.5"><MapPin className="size-3.5" aria-hidden /> {i.address}, {i.district}, {i.state} {i.pincode}</span>
+          {i.emailDomain && <span className="inline-flex items-center gap-1.5"><Mail className="size-3.5" aria-hidden /> {i.emailDomain}</span>}
+          {i.phone && <span className="inline-flex items-center gap-1.5"><Phone className="size-3.5" aria-hidden /> {i.phone}</span>}
+        </p>
       </header>
 
       <section className="mb-6 grid gap-3 sm:grid-cols-3" aria-label="Cases per bureau">
         {i.perBureau.map((b) => (
-          <Link key={b.id} href={`/cases?q=${encodeURIComponent(i.permanentId)}&bureau=${b.id}`} className="rounded-card border border-line bg-surface p-4 hover:border-accent">
+          <Link key={b.id} href={`/cases?q=${encodeURIComponent(i.permanentId)}&bureau=${b.id}`} className="rounded-card border border-line bg-surface p-4 shadow-card transition hover:-translate-y-px hover:border-accent/40 hover:shadow-lift">
             <p className="flex items-center gap-2 text-sm font-medium">
               <span className="size-2.5 rounded-full" style={{ background: color(b.code) }} aria-hidden /> {b.name}
             </p>

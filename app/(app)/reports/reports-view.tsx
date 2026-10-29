@@ -62,7 +62,7 @@ export function ReportsView() {
 
   return (
     <>
-      <PageHeader title="Reports" description={regional ? `Your region only: ${me?.user.region?.name}` : "Choose a report, set the filters, then export."} />
+      <PageHeader eyebrow="Reports & audit" title="Reports" description={regional ? `Your region only: ${me?.user.region?.name}` : "Choose a report, set the filters, then export."} />
 
       <section className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Reports">
         {CARDS.map((c) => {

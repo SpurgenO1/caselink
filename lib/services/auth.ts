@@ -69,3 +69,17 @@ export async function signOut() {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
 }
+
+/** The role cards on the login page: role, plus the demo officer's name and bureau. */
+export async function listDemoAccounts() {
+  if (!demoCardsEnabled()) return [];
+  const entries = Object.entries(DEMO_ACCOUNTS) as [Role, string][];
+  const users = await prisma.user.findMany({
+    where: { email: { in: entries.map(([, email]) => email) }, isActive: true },
+    select: { email: true, name: true, bureau: { select: { code: true, name: true } }, region: { select: { code: true, name: true } } },
+  });
+  return entries.flatMap(([role, email]) => {
+    const u = users.find((x) => x.email === email);
+    return u ? [{ role, name: u.name, unit: u.bureau?.name ?? u.region?.name ?? null, code: u.bureau?.code ?? u.region?.code ?? null }] : [];
+  });
+}

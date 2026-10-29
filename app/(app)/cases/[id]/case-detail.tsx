@@ -6,9 +6,10 @@ import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Clock, Download, FileText, GitMerge, Upload } from "lucide-react";
 import { CaseActions } from "@/components/cases/case-actions";
 import { CaseTimeline, type CaseEvent } from "@/components/cases/case-timeline";
+import { FileCover } from "@/components/cases/file-cover";
 import { LifecycleStepper } from "@/components/cases/lifecycle-stepper";
 import { NextActionCard } from "@/components/cases/next-action-card";
-import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
+import { StatusBadge } from "@/components/cases/status-badge";
 import { PriorityBadge, type PriorityInfo } from "@/components/cases/priority-badge";
 import { VerificationBanner, type Verification } from "@/components/cases/verification-banner";
 import { Button } from "@/components/ui/button";
@@ -88,27 +89,7 @@ export function CaseDetail({ id }: { id: string }) {
         <ArrowLeft className="size-4" aria-hidden /> All cases
       </Link>
 
-      <header className="mb-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold">{c.caseNo}</h1>
-          <StatusBadge status={c.status} />
-          {c.flags.map((f) => <FlagBadge key={f} flag={f} />)}
-        </div>
-        <p className="mt-1 text-base">{c.subject}</p>
-        <p className="mt-1 text-sm text-muted">
-          {c.institution ? (
-            <Link href={`/institutions/${c.institution.id}`} className="font-medium text-accent hover:underline">
-              {c.institution.name}
-            </Link>
-          ) : (
-            <span>{c.rawInstitutionName} (not linked to an institution on record)</span>
-          )}
-          {" · "}
-          {c.bureau.name}
-          {" · "}
-          {c.assignedTo ? `Officer: ${c.assignedTo.name}` : "No officer assigned"}
-        </p>
-      </header>
+      <FileCover c={c} />
 
       <VerificationBanner caseId={c.id} caseNo={c.caseNo} verification={c.verification} canVerify={canWork} />
       {c.pendingSuggestions.length > 0 && <OverlapBanner suggestions={c.pendingSuggestions} />}
@@ -216,12 +197,8 @@ export function CaseDetail({ id }: { id: string }) {
             <CardHeader><CardTitle>Details</CardTitle></CardHeader>
             <CardBody>
               <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm">
-                <dt className="text-muted">Received</dt><dd>{formatDate(c.receivedOn)}</dd>
-                <dt className="text-muted">Source</dt><dd>{c.source}</dd>
-                <dt className="text-muted">Category</dt><dd>{c.category}</dd>
+                {/* Received, source, category, officer, SLA date and age are on the file cover. */}
                 <dt className="text-muted">Region</dt><dd>{c.institution?.region?.name ?? "Unknown"}</dd>
-                <dt className="text-muted">Age</dt><dd>{c.ageDays} days</dd>
-                <dt className="text-muted">SLA date</dt><dd>{c.slaDueOn ? formatDate(c.slaDueOn) : "Not set"}</dd>
                 <dt className="text-muted">Expected disposal</dt><dd>{c.expectedDisposalOn ? formatDate(c.expectedDisposalOn) : "Not set"}</dd>
                 {c.disposedOn && (<><dt className="text-muted">Disposed</dt><dd>{formatDate(c.disposedOn)}</dd></>)}
                 {c.verification?.status === "VERIFIED" && (

@@ -153,7 +153,7 @@ export function NewCaseForm() {
 
   return (
     <>
-      <PageHeader title="Register a case" description="Record a complaint exactly as it was received." />
+      <PageHeader eyebrow="New complaint" title="Register a case" description="Record a complaint exactly as it was received." />
 
       <ol className="mb-6 flex flex-wrap gap-2" aria-label="Steps">
         {STEPS.map((label, i) => (

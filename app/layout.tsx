@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, Noto_Sans_Devanagari } from "next/font/google";
+import { IBM_Plex_Mono, Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+// File numbers, Permanent IDs and case numbers read like typed file references.
+const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
 const devanagari = Noto_Sans_Devanagari({
   variable: "--font-devanagari",
   subsets: ["devanagari"],
@@ -18,7 +20,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={`${inter.variable} ${devanagari.variable} font-sans antialiased`}>
+      <body className={`${inter.variable} ${plexMono.variable} ${devanagari.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>
