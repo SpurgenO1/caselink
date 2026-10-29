@@ -1,12 +1,12 @@
 import { parseBody, route } from "@/lib/api";
 import { DemoLoginInput } from "@/lib/schemas";
-import { DEMO_ACCOUNTS, demoCardsEnabled, signInAsRole } from "@/lib/services/auth";
+import { demoCardsEnabled, listDemoAccounts, signInAsRole } from "@/lib/services/auth";
 
-/** Which role cards the login page may show. */
-export const GET = route(async () => ({
-  enabled: demoCardsEnabled(),
-  roles: demoCardsEnabled() ? Object.keys(DEMO_ACCOUNTS) : [],
-}));
+/** Which role cards the login page may show (fictional demo officers only). */
+export const GET = route(async () => {
+  const accounts = await listDemoAccounts();
+  return { enabled: demoCardsEnabled(), roles: accounts.map((a) => a.role), accounts };
+});
 
 export const POST = route(async (req) => {
   const { role } = await parseBody(req, DemoLoginInput);

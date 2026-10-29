@@ -82,7 +82,7 @@ export function OverlapsInbox() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader eyebrow="Overlap engine"
         title="Overlaps"
         description="Cases that may be related, grievance clusters and doubtful closures. Officers decide; nothing happens automatically."
       />

@@ -38,7 +38,7 @@ export function TopBar({ me }: { me?: Me }) {
   const moved = (me?.clock.offsetDays ?? 0) !== 0;
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-6">
+    <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-line bg-surface px-3 sm:gap-4 sm:px-6 lg:px-8">
       <MobileNav me={me} />
       <form
         role="search"
@@ -55,7 +55,7 @@ export function TopBar({ me }: { me?: Me }) {
           type="search"
           placeholder="Search institution, Permanent ID or Case ID"
           aria-label="Search"
-          className="h-9 w-full rounded-lg border border-line bg-page pr-14 pl-9 text-sm placeholder:text-muted focus:border-accent focus:bg-surface focus:outline-none"
+          className="h-10 w-full rounded-xl border border-line bg-page pr-14 pl-9 text-sm placeholder:text-muted focus:border-accent focus:bg-surface focus:ring-4 focus:ring-accent/10 focus:outline-none"
         />
         <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 rounded border sm:block border-line bg-surface px-1.5 text-[11px] text-muted">
           Ctrl K
@@ -81,15 +81,17 @@ export function TopBar({ me }: { me?: Me }) {
 
         {me && (
           <div className="flex items-center gap-2 border-l border-line pl-2 sm:gap-3 sm:pl-3">
-            <div className="hidden text-right leading-tight lg:block">
-              <p className="text-sm font-medium">{me.user.name}</p>
-              <p className="text-xs text-muted">{roleLabel[me.user.role]}</p>
-            </div>
+            <span
+              className="hidden items-center gap-2 rounded-full border border-line bg-surface py-1 pr-3 pl-1 text-xs lg:inline-flex"
+              title={`${me.user.name} · ${me.user.bureau?.name ?? me.user.region?.name ?? roleLabel[me.user.role]}`}
+            >
+              {(me.user.bureau || me.user.region) && (
+                <span className="rounded-full bg-navy px-2 py-0.5 font-semibold text-white">{me.user.bureau?.code ?? me.user.region?.code}</span>
+              )}
+              <span className="font-medium text-ink">{roleLabel[me.user.role]}</span>
+            </span>
             {(me.user.bureau || me.user.region) && (
-              <span
-                className="rounded-md bg-accent-soft px-2 py-1 text-xs font-semibold text-accent"
-                title={`${me.user.name} · ${me.user.bureau?.name ?? me.user.region?.name}`}
-              >
+              <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-semibold text-white lg:hidden" title={me.user.name}>
                 {me.user.bureau?.code ?? me.user.region?.code}
               </span>
             )}

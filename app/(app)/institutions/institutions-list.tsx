@@ -49,7 +49,7 @@ export function InstitutionsList() {
 
   return (
     <>
-      <PageHeader title="Institutions" description="Every institution on record, with its cases across all bureaus." />
+      <PageHeader eyebrow="Institution 360" title="Institutions" description="Every institution on record, with its cases across all bureaus." />
       <form className="relative mb-4" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim(), page: "" }); }}>
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
@@ -88,7 +88,7 @@ export function InstitutionsList() {
                       <Link href={`/institutions/${r.id}`} className="font-medium text-accent hover:underline" onClick={(e) => e.stopPropagation()}>{r.name}</Link>
                       {r.trust && <p className="text-xs text-muted">{r.trust.name}</p>}
                     </td>
-                    <td className="px-4 py-3 tabular-nums">{r.permanentId}</td>
+                    <td className="px-4 py-3 font-mono text-[13px]">{r.permanentId}</td>
                     <td className="px-4 py-3">{r.district}, {r.state}</td>
                     <td className="px-4 py-3" title={r.region?.name}>{r.region?.code}</td>
                     <td className="px-4 py-3"><ResponsivenessLabel r={r.responsiveness} /></td>

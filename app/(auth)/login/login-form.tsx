@@ -38,7 +38,8 @@ export function LoginForm() {
   });
   const cards = useQuery({
     queryKey: ["auth", "demo"],
-    queryFn: () => api<{ enabled: boolean; roles: Role[] }>("/auth/demo"),
+    queryFn: () =>
+      api<{ enabled: boolean; roles: Role[]; accounts: { role: Role; name: string; unit: string | null; code: string | null }[] }>("/auth/demo"),
   });
 
   const fields = login.error instanceof ApiClientError ? login.error.fields : {};
@@ -85,23 +86,33 @@ export function LoginForm() {
         </Button>
       </form>
 
-      {cards.data?.enabled && (
-        <div className="mt-10">
-          <p className="mb-3 text-xs font-medium tracking-wide text-muted uppercase">Demo accounts</p>
-          <div className="grid gap-2">
-            {cards.data.roles.map((role) => {
-              const Icon = ROLE_ICON[role] ?? Building2;
+      {cards.data?.enabled && cards.data.accounts.length > 0 && (
+        <div className="mt-8">
+          <div className="mb-3 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">Or try a demo officer</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {cards.data.accounts.map((a) => {
+              const Icon = ROLE_ICON[a.role] ?? Building2;
+              const pending = demo.isPending && demo.variables === a.role;
               return (
                 <button
-                  key={role}
+                  key={a.role}
                   type="button"
                   disabled={busy}
-                  onClick={() => demo.mutate(role)}
-                  className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-left hover:border-accent disabled:opacity-50"
+                  onClick={() => demo.mutate(a.role)}
+                  className="group flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-left transition hover:-translate-y-px hover:border-accent hover:shadow-card disabled:opacity-60"
                 >
-                  <Icon className="size-4 text-accent" aria-hidden />
-                  <span>
-                    Sign in as <span className="font-medium">{roleLabel[role]}</span>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-navy text-white group-hover:bg-accent">
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 leading-tight">
+                    <span className="block text-[13px] font-semibold">{roleLabel[a.role].replace("Public Grievance Redressal Cell", "PGRC")}</span>
+                    <span className="mt-0.5 block truncate text-xs text-muted">
+                      {pending ? "Signing in…" : `${a.name}${a.code ? ` · ${a.code}` : ""}`}
+                    </span>
                   </span>
                 </button>
               );

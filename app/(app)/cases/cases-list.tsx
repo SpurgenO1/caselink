@@ -95,7 +95,7 @@ export function CasesList() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader eyebrow="Case register"
         title="Cases"
         description="Every case across all bureaus. You can act on your own bureau's cases."
         actions={
@@ -246,7 +246,7 @@ export function CasesList() {
                 {data.rows.map((r) => (
                   <tr key={r.id} className="cursor-pointer align-top hover:bg-page" onClick={() => router.push(`/cases/${r.id}`)}>
                     <td className="px-4 py-3 font-medium whitespace-nowrap">
-                      <Link href={`/cases/${r.id}`} className="text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
+                      <Link href={`/cases/${r.id}`} className="font-mono text-[13px] text-accent hover:underline" onClick={(e) => e.stopPropagation()}>
                         {r.caseNo}
                       </Link>
                     </td>

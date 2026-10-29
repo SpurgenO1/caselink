@@ -27,7 +27,7 @@ export function AdminPanel() {
   if (me && me.user.role !== "ADMIN") {
     return (
       <>
-        <PageHeader title="Admin" />
+        <PageHeader eyebrow="System settings" title="Admin" />
         <Card>
           <EmptyState icon={Lock} title="Admins only">Settings, SLA rules, users and the demo clock are managed by the system administrator.</EmptyState>
         </Card>
@@ -37,7 +37,7 @@ export function AdminPanel() {
 
   return (
     <>
-      <PageHeader title="Admin" description="Every rule CaseLink uses lives here, not in code. Every change is recorded in the audit log." />
+      <PageHeader eyebrow="System settings" title="Admin" description="Every rule CaseLink uses lives here, not in code. Every change is recorded in the audit log." />
       <div className="mb-6 flex flex-wrap gap-1 border-b border-line" role="tablist">
         {TABS.map((t) => (
           <button
