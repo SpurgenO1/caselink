@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { prisma } from "@/lib/db";
+import { prisma, type Tx } from "@/lib/db";
 import { errors } from "@/lib/api";
 import { authMode, readSessionToken, SESSION_COOKIE } from "@/lib/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -27,11 +27,9 @@ async function sessionUserId(): Promise<string | null> {
   return readSessionToken(store.get(SESSION_COOKIE)?.value);
 }
 
-/** The signed-in officer, or null. Cached for the length of one request. */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const id = await sessionUserId();
-  if (!id) return null;
-  const user = await prisma.user.findUnique({
+/** Loads an active user in the same shape as the signed-in user (used to replay held actions). */
+export async function userById(id: string, db: Tx = prisma): Promise<CurrentUser | null> {
+  const user = await db.user.findUnique({
     where: { id },
     include: {
       bureau: { select: { id: true, code: true, name: true } },
@@ -40,6 +38,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   });
   if (!user || !user.isActive) return null;
   return { id: user.id, name: user.name, email: user.email, role: user.role, bureau: user.bureau, region: user.region };
+}
+
+/** The signed-in officer, or null. Cached for the length of one request. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const id = await sessionUserId();
+  return id ? userById(id) : null;
 });
 
 export async function requireUser(): Promise<CurrentUser> {

@@ -26,6 +26,8 @@ export type NewCaseFacts = {
   receivedOn: Date;
   rawInstitutionName: string;
   fingerprint: Fingerprint;
+  /** Cases already handled another way (e.g. flagged as a doubtful closure). */
+  excludeIds?: string[];
 };
 
 const ISSUE_LABEL = (issue: string) => (issue === "other" ? "other issues" : issue);
@@ -66,7 +68,7 @@ export async function findRelations(
   const relations: Relation[] = [];
 
   for (const other of candidates) {
-    if (alreadyPaired.has(other.id)) continue;
+    if (alreadyPaired.has(other.id) || c.excludeIds?.includes(other.id)) continue;
     const fp = other.fingerprint;
     const otherBureau = other.bureauId !== c.bureauId;
     const open = other.status !== "DISPOSED";

@@ -93,6 +93,7 @@ export const alertTypes = [
   "FALSE_CLOSURE",
   "BRIDGE",
   "ACK_REQUEST",
+  "COORDINATION_NOTE",
 ] as const;
 export const AlertType = z.enum(alertTypes);
 export type AlertType = z.infer<typeof AlertType>;

@@ -52,6 +52,7 @@ Then use `postgresql://postgres@localhost:5434/caselink` in `.env`. After a rebo
 
 - `npx prisma generate` fails with `EPERM … query_engine-windows.dll.node`: a running `npm run dev` is holding the file. Stop it (check Task Manager for leftover `node.exe`), generate, then start again.
 - Don't run `npm run build` while `npm run dev` is running. They share `.next/`. If the dev server starts returning 500, stop it, delete `.next`, and start it again.
+- The build warns that `@supabase/realtime-js` uses a Node.js API in the Edge Runtime. This is expected: the middleware only uses Supabase auth, not realtime.
 - Hindi or other non-Latin text sent with `curl -d` from Git Bash can arrive garbled. Put the body in a UTF-8 file and use `--data-binary @file.json`.
 
 ## Changing the database

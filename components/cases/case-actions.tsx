@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeftRight, CheckCircle2, Inbox, PenLine, RotateCcw, UserCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, CheckCircle2, Clock, Inbox, PenLine, RotateCcw, UserCheck } from "lucide-react";
 import { useLookups } from "@/components/hooks/use-lookups";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -23,6 +23,14 @@ type Props = {
 };
 
 const RECORD_KINDS = ["START", "NOTICE_SENT", "REPLY_RECEIVED", "NOTE"] as const;
+
+/** Body of a 409 ACTION_CONFLICT: a linked case is open elsewhere, or this bureau observes. */
+type Conflict = {
+  message: string;
+  cases: { id: string; caseNo: string; status: string; bureau: string }[];
+  lead: { id: string; name: string } | null;
+  needsAck: boolean;
+};
 
 export function CaseActions(props: Props) {
   const { allowed } = props;
@@ -68,27 +76,39 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
   const [recordKind, setRecordKind] = useState<string>(recordKinds[0] ?? "NOTE");
   const [text, setText] = useState("");
   const [choice, setChoice] = useState("");
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+  const [conflictReason, setConflictReason] = useState("");
+  const [held, setHeld] = useState<string | null>(null);
+  const confirm = conflict ? { confirmConflict: true, conflictReason } : {};
 
   const request: Record<Kind, () => { path: string; json: unknown }> = {
     record: () => ({ path: "actions", json: { kind: recordKind, remarks: text } }),
     assign: () => ({ path: "assign", json: { assigneeId: choice, remarks: text || undefined } }),
-    transfer: () => ({ path: "transfer", json: { toBureauId: choice, reason: text } }),
+    transfer: () => ({ path: "transfer", json: { toBureauId: choice, reason: text, ...confirm } }),
     accept: () => ({ path: "accept", json: { remarks: text || undefined } }),
-    dispose: () => ({ path: "dispose", json: { outcome: text } }),
+    dispose: () => ({ path: "dispose", json: { outcome: text, ...confirm } }),
     reopen: () => ({ path: "reopen", json: { reason: text } }),
   };
 
   const run = useMutation({
     mutationFn: () => {
       const { path, json } = request[kind]();
-      return api(`/cases/${caseId}/${path}`, { method: "POST", json });
+      return api<{ held?: boolean }>(`/cases/${caseId}/${path}`, { method: "POST", json });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["case", caseId] });
       qc.invalidateQueries({ queryKey: ["case-events", caseId] });
       qc.invalidateQueries({ queryKey: ["cases"] });
       qc.invalidateQueries({ queryKey: ["me"] });
-      onClose();
+      qc.invalidateQueries({ queryKey: ["group"] });
+      if (res?.held) {
+        setHeld(
+          `Sent to ${conflict?.lead?.name ?? "the lead bureau"} for acknowledgement. The case stays open until they acknowledge it; you will see their answer here.`,
+        );
+      } else onClose();
+    },
+    onError: (err) => {
+      if (err instanceof ApiClientError && err.code === "ACTION_CONFLICT") setConflict(err.body as unknown as Conflict);
     },
   });
   const fields = run.error instanceof ApiClientError ? run.error.fields : {};
@@ -154,9 +174,45 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
   };
   const c = copy[kind];
   const needsChoice = kind === "assign" || kind === "transfer";
+  const isConflictError = run.error instanceof ApiClientError && run.error.code === "ACTION_CONFLICT";
+
+  if (held) {
+    return (
+      <Dialog open onClose={onClose} title="Held for the lead bureau">
+        <p className="flex gap-2 text-sm">
+          <Clock className="mt-0.5 size-4 shrink-0 text-pending" aria-hidden /> {held}
+        </p>
+        <div className="mt-5 flex justify-end">
+          <Button variant="primary" onClick={onClose}>OK</Button>
+        </div>
+      </Dialog>
+    );
+  }
 
   return (
-    <Dialog open onClose={onClose} title={c.title} description={c.description}>
+    <Dialog open onClose={onClose} title={conflict ? "Coordination required" : c.title} description={conflict ? undefined : c.description}>
+      {conflict && (
+        <section className="mb-4 rounded-lg border border-overlap/30 bg-overlap-bg p-4 text-sm" role="alert">
+          <p className="flex items-center gap-2 font-semibold text-overlap">
+            <AlertTriangle className="size-4" aria-hidden /> {conflict.message}
+          </p>
+          {conflict.cases.length > 0 && (
+            <>
+              <p className="mt-2">Linked cases still open in other bureaus:</p>
+              <ul className="mt-1 list-disc pl-5">
+                {conflict.cases.map((o) => (
+                  <li key={o.id}>{o.caseNo} · {o.bureau}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className="mt-2">
+            {conflict.needsAck
+              ? `If you continue, your request goes to ${conflict.lead?.name} and is held until they acknowledge it. Nothing changes on the case until then.`
+              : "If you continue, the reason you give is recorded with the action so the other bureau can see why."}
+          </p>
+        </section>
+      )}
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -202,7 +258,17 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
           <Textarea id="text" rows={4} value={text} onChange={(e) => setText(e.target.value)} invalid={Boolean(textError)} required={c.textRequired} />
           <FieldError>{textError}</FieldError>
         </div>
-        {run.error && !textError && !fields.assigneeId && !fields.toBureauId && <FieldError>{run.error.message}</FieldError>}
+        {conflict && (
+          <div>
+            <Label htmlFor="conflictReason">Why go ahead now?</Label>
+            <Textarea id="conflictReason" rows={3} value={conflictReason} onChange={(e) => setConflictReason(e.target.value)}
+              invalid={Boolean(fields.conflictReason)} required />
+            <FieldError>{fields.conflictReason}</FieldError>
+          </div>
+        )}
+        {run.error && !isConflictError && !textError && !fields.assigneeId && !fields.toBureauId && !fields.conflictReason && (
+          <FieldError>{run.error.message}</FieldError>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button
@@ -210,7 +276,7 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
             variant={kind === "dispose" ? "danger" : "primary"}
             disabled={run.isPending || (needsChoice && !choice)}
           >
-            {run.isPending ? "Saving…" : c.submit}
+            {run.isPending ? "Saving…" : conflict?.needsAck ? "Send for acknowledgement" : conflict ? `${c.submit} anyway` : c.submit}
           </Button>
         </div>
       </form>

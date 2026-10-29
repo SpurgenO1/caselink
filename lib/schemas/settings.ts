@@ -39,6 +39,10 @@ export const DetectionSettings = z.object({
     .default({ sameInstitution: 50, sameIssue: 25, within30Days: 15, sameCourseOrAmount: 10 }),
   /** At most this many duplicate or overlap suggestions are raised for one new case. */
   maxSuggestionsPerCase: z.number().int().positive().default(5),
+  /** Grievance-to-Regulation Bridge: complaints in this bureau... */
+  bridgeSourceBureau: z.string().default("PGRC"),
+  /** ...become a suggested systemic case in this one. Also the regulatory lead in the Lead Bureau Protocol. */
+  regulatoryBureau: z.string().default("RB"),
 });
 
 export const FingerprintSettings = z.object({
@@ -96,6 +100,8 @@ export const defaultSettings: { [K in SettingKey]: SettingValue<K> } = {
     replyDueDays: 15,
     relationWeights: { sameInstitution: 50, sameIssue: 25, within30Days: 15, sameCourseOrAmount: 10 },
     maxSuggestionsPerCase: 5,
+    bridgeSourceBureau: "PGRC",
+    regulatoryBureau: "RB",
   },
   fingerprint: {
     issueKeywords: {

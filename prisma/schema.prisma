@@ -67,6 +67,7 @@ enum AlertType {
   FALSE_CLOSURE
   BRIDGE
   ACK_REQUEST
+  COORDINATION_NOTE
 }
 
 enum AlertLevel {
