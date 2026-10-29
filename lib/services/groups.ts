@@ -380,7 +380,12 @@ export async function syncContradictions(tx: Tx, groupId: string, at: Date) {
   for (const c of found) {
     const pair = [c.a.id, c.b.id].sort().join(":");
     const bureaus = [...new Set([group.leadBureauId, c.a.bureauId, c.b.bureauId].filter((b): b is string => Boolean(b)))];
-    const fresh = await raiseAlerts(
+    // Closed the opposite way again after a reopening: bring back the alerts that were resolved.
+    const reopened = await tx.alert.updateMany({
+      where: { dedupeKey: { in: bureaus.map((b) => `contradiction:${pair}:${b}`) }, status: "RESOLVED" },
+      data: { status: "OPEN", resolvedAt: null, message: `Linked cases were closed with opposite outcomes: ${c.detail}.` },
+    });
+    const fresh = reopened.count + await raiseAlerts(
       tx,
       bureaus.map((bureauId) => {
         const dedupeKey = `contradiction:${pair}:${bureauId}`;
