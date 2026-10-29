@@ -1,26 +1,44 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* CaseLink design tokens (blueprint "Look and feel"). Colour always comes with a word or icon. */
+@theme {
+  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: #f8fafc;
+  --color-surface: #ffffff;
+  --color-line: #e2e8f0;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+
+  --color-accent: #4338ca;
+  --color-accent-hover: #3730a3;
+  --color-accent-soft: #eef2ff;
+
+  --color-pending: #b45309;
+  --color-pending-bg: #fef3c7;
+  --color-process: #1d4ed8;
+  --color-process-bg: #dbeafe;
+  --color-disposed: #047857;
+  --color-disposed-bg: #d1fae5;
+  --color-transferred: #6d28d9;
+  --color-transferred-bg: #ede9fe;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fee2e2;
+  --color-overlap: #c2410c;
+  --color-overlap-bg: #ffedd5;
+
+  --radius-card: 12px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html,
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-size: 14px;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }

@@ -1,0 +1,79 @@
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  CircleDot,
+  FilePlus2,
+  FileUp,
+  Inbox,
+  Mail,
+  MailOpen,
+  MessageSquare,
+  PlayCircle,
+  RotateCcw,
+  UserCheck,
+  type LucideIcon,
+} from "lucide-react";
+import { statusLabel, type CaseStatus } from "@/lib/schemas";
+import { formatDateTime } from "@/lib/utils";
+
+export type CaseEvent = {
+  id: string;
+  seq: number;
+  type: string;
+  fromStatus: CaseStatus | null;
+  toStatus: CaseStatus | null;
+  remarks: string | null;
+  payload: Record<string, unknown>;
+  at: string;
+  hash: string;
+  actor: { name: string } | null;
+  bureau: { code: string; name: string } | null;
+};
+
+const EVENT: Record<string, { label: string; icon: LucideIcon }> = {
+  CREATED: { label: "Case registered", icon: FilePlus2 },
+  ASSIGNED: { label: "Officer assigned", icon: UserCheck },
+  STARTED: { label: "Review started", icon: PlayCircle },
+  NOTICE_SENT: { label: "Notice sent to institution", icon: Mail },
+  REPLY_RECEIVED: { label: "Reply received", icon: MailOpen },
+  REMARK: { label: "Remark added", icon: MessageSquare },
+  TRANSFERRED: { label: "Transferred", icon: ArrowLeftRight },
+  TRANSFER_ACCEPTED: { label: "Transfer accepted", icon: Inbox },
+  DISPOSED: { label: "Disposed", icon: CheckCircle2 },
+  REOPENED: { label: "Reopened", icon: RotateCcw },
+  DOCUMENT_UPLOADED: { label: "Document uploaded", icon: FileUp },
+  STATUS_CHANGED: { label: "Status changed", icon: CircleDot },
+};
+
+/** Time-stamped history: who, which bureau, when, remarks. Newest first. */
+export function CaseTimeline({ events }: { events: CaseEvent[] }) {
+  return (
+    <ol className="relative space-y-5 border-l border-line pl-6">
+      {[...events].reverse().map((e) => {
+        const meta = EVENT[e.type] ?? { label: e.type, icon: CircleDot };
+        const Icon = meta.icon;
+        const moved = e.fromStatus && e.toStatus && e.fromStatus !== e.toStatus;
+        return (
+          <li key={e.id} className="relative">
+            <span className="absolute top-0.5 -left-[35px] flex size-6 items-center justify-center rounded-full border border-line bg-surface text-accent">
+              <Icon className="size-3.5" aria-hidden />
+            </span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <p className="font-medium">{meta.label}</p>
+              {moved && (
+                <p className="text-xs text-muted">
+                  {statusLabel[e.fromStatus!]} → {statusLabel[e.toStatus!]}
+                </p>
+              )}
+            </div>
+            <p className="text-xs text-muted">
+              {formatDateTime(e.at)} · {e.actor?.name ?? "System"}
+              {e.bureau && <> · <span title={e.bureau.name}>{e.bureau.code}</span></>}
+            </p>
+            {e.remarks && <p className="mt-1 text-sm whitespace-pre-wrap">{e.remarks}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

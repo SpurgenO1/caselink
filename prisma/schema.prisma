@@ -1,0 +1,487 @@
+// CaseLink database. 18 tables, snake_case in Postgres, camelCase in TypeScript.
+// Every table has id (UUID), created_at and updated_at.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase: transaction pooler, port 6543, ?pgbouncer=true&connection_limit=1
+  directUrl = env("DIRECT_URL") // Supabase: direct or session connection, used by migrate
+}
+
+enum Role {
+  RB_OFFICER
+  PGRC_OFFICER
+  CELL_OFFICER
+  REGIONAL_OFFICER
+  SENIOR_MANAGEMENT
+  ADMIN
+}
+
+enum CaseStatus {
+  RECEIVED
+  ASSIGNED
+  UNDER_PROCESS
+  AWAITING_REPLY
+  TRANSFERRED
+  DISPOSED
+  REOPENED
+}
+
+enum SuggestionType {
+  DUPLICATE
+  OVERLAP
+  BRIDGE
+  FALSE_CLOSURE
+}
+
+enum SuggestionStatus {
+  PENDING
+  LINKED
+  NOT_RELATED
+}
+
+enum GroupStatus {
+  OPEN
+  CLOSED
+}
+
+enum AckStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  OVERRIDDEN
+}
+
+enum AlertType {
+  OVERLAP
+  DUPLICATE
+  PENDING
+  SLA_WARNING
+  SLA_BREACH
+  ESCALATION
+  ORPHAN
+  PING_PONG
+  FALSE_CLOSURE
+  BRIDGE
+  ACK_REQUEST
+}
+
+enum AlertLevel {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  RESOLVED
+}
+
+// ---------- Organisation ----------
+
+model Bureau {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users         User[]
+  cases         Case[]
+  events        CaseEvent[]
+  transfersOut  Transfer[]         @relation("TransferFrom")
+  transfersIn   Transfer[]         @relation("TransferTo")
+  leadOfGroups  CaseGroup[]
+  notesSent     CoordinationNote[] @relation("NoteFrom")
+  notesReceived CoordinationNote[] @relation("NoteTo")
+  alerts        Alert[]
+  slaRules      SlaRule[]
+
+  @@map("bureaus")
+}
+
+model Region {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users        User[]
+  institutions Institution[]
+
+  @@map("regions")
+}
+
+/// id is the Supabase Auth user id.
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String   @unique
+  role      Role
+  bureauId  String?  @map("bureau_id") @db.Uuid
+  regionId  String?  @map("region_id") @db.Uuid
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  bureau Bureau? @relation(fields: [bureauId], references: [id])
+  region Region? @relation(fields: [regionId], references: [id])
+
+  assignedCases       Case[]             @relation("CaseAssignee")
+  aliasesConfirmed    InstitutionAlias[]
+  fingerprintsEdits   CaseFingerprint[]
+  events              CaseEvent[]
+  transfersAccepted   Transfer[]
+  documents           Document[]
+  suggestionsDecided  Suggestion[]
+  groupsLeadConfirmed CaseGroup[]
+  ackRequested        AckRequest[]       @relation("AckRequestedBy")
+  ackDecided          AckRequest[]       @relation("AckDecidedBy")
+  notesSent           CoordinationNote[]
+  alerts              Alert[]
+
+  @@map("users")
+}
+
+// ---------- Institutions ----------
+
+model Trust {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institutions Institution[]
+
+  @@map("trusts")
+}
+
+model Institution {
+  id             String   @id @default(uuid()) @db.Uuid
+  permanentId    String   @unique @map("permanent_id")
+  name           String
+  normalizedName String   @map("normalized_name")
+  address        String?
+  district       String?
+  state          String?
+  pincode        String?
+  regionId       String?  @map("region_id") @db.Uuid
+  emailDomain    String?  @map("email_domain")
+  phone          String?
+  trustId        String?  @map("trust_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  region      Region?            @relation(fields: [regionId], references: [id])
+  trust       Trust?             @relation(fields: [trustId], references: [id])
+  aliases     InstitutionAlias[]
+  cases       Case[]
+  events      CaseEvent[]
+  suggestions Suggestion[]
+  groups      CaseGroup[]
+
+  @@index([normalizedName(ops: raw("gin_trgm_ops"))], type: Gin, map: "institutions_normalized_name_trgm")
+  @@map("institutions")
+}
+
+model InstitutionAlias {
+  id              String   @id @default(uuid()) @db.Uuid
+  institutionId   String   @map("institution_id") @db.Uuid
+  alias           String
+  normalizedAlias String   @map("normalized_alias")
+  confirmedById   String?  @map("confirmed_by") @db.Uuid
+  fromCaseId      String?  @map("from_case_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institution Institution @relation(fields: [institutionId], references: [id])
+  confirmedBy User?       @relation(fields: [confirmedById], references: [id])
+  fromCase    Case?       @relation(fields: [fromCaseId], references: [id])
+
+  @@unique([institutionId, normalizedAlias])
+  @@index([normalizedAlias(ops: raw("gin_trgm_ops"))], type: Gin, map: "institution_aliases_normalized_alias_trgm")
+  @@map("institution_aliases")
+}
+
+// ---------- Cases ----------
+
+model Case {
+  id                 String     @id @default(uuid()) @db.Uuid
+  caseNo             String     @unique @map("case_no")
+  institutionId      String?    @map("institution_id") @db.Uuid
+  rawInstitutionName String     @map("raw_institution_name")
+  receivedOn         DateTime   @map("received_on") @db.Date
+  source             String
+  category           String
+  subject            String
+  description        String
+  bureauId           String     @map("bureau_id") @db.Uuid
+  assignedToId       String?    @map("assigned_to") @db.Uuid
+  status             CaseStatus @default(RECEIVED)
+  flags              String[]   @default([])
+  lastActionAt       DateTime?  @map("last_action_at") @db.Timestamptz(3)
+  lastActionText     String?    @map("last_action_text")
+  expectedDisposalOn DateTime?  @map("expected_disposal_on") @db.Date
+  slaDueOn           DateTime?  @map("sla_due_on") @db.Date
+  disposedOn         DateTime?  @map("disposed_on") @db.Date
+  outcome            String?
+  /// Computed by the SLA check: { reason, who, action }.
+  nextAction         Json?      @map("next_action")
+  groupId            String?    @map("group_id") @db.Uuid
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institution  Institution?       @relation(fields: [institutionId], references: [id])
+  bureau       Bureau             @relation(fields: [bureauId], references: [id])
+  assignedTo   User?              @relation("CaseAssignee", fields: [assignedToId], references: [id])
+  group        CaseGroup?         @relation(fields: [groupId], references: [id])
+  fingerprint  CaseFingerprint?
+  events       CaseEvent[]
+  transfers    Transfer[]
+  documents    Document[]
+  aliasesFrom  InstitutionAlias[]
+  suggestionsA Suggestion[]       @relation("SuggestionCaseA")
+  suggestionsB Suggestion[]       @relation("SuggestionCaseB")
+  ackRequests  AckRequest[]
+  alerts       Alert[]
+
+  @@index([institutionId, status])
+  @@index([bureauId, status])
+  @@map("cases")
+}
+
+model CaseFingerprint {
+  id         String   @id @default(uuid()) @db.Uuid
+  caseId     String   @unique @map("case_id") @db.Uuid
+  issueType  String   @map("issue_type")
+  year       Int?
+  course     String?
+  amount     Int?
+  remedy     String?
+  editedById String?  @map("edited_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  case     Case  @relation(fields: [caseId], references: [id])
+  editedBy User? @relation(fields: [editedById], references: [id])
+
+  @@map("case_fingerprints")
+}
+
+/// Append-only, hash-chained history. Also powers Timeline Replay.
+model CaseEvent {
+  id            String      @id @default(uuid()) @db.Uuid
+  seq           Int         @unique @default(autoincrement())
+  caseId        String?     @map("case_id") @db.Uuid
+  institutionId String?     @map("institution_id") @db.Uuid
+  actorId       String?     @map("actor_id") @db.Uuid
+  bureauId      String?     @map("bureau_id") @db.Uuid
+  type          String
+  fromStatus    CaseStatus? @map("from_status")
+  toStatus      CaseStatus? @map("to_status")
+  remarks       String?
+  payload       Json        @default("{}")
+  at            DateTime    @db.Timestamptz(3)
+  prevHash      String      @map("prev_hash")
+  hash          String      @unique
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  case        Case?        @relation(fields: [caseId], references: [id])
+  institution Institution? @relation(fields: [institutionId], references: [id])
+  actor       User?        @relation(fields: [actorId], references: [id])
+  bureau      Bureau?      @relation(fields: [bureauId], references: [id])
+
+  @@index([institutionId, at])
+  @@index([caseId, seq])
+  @@map("case_events")
+}
+
+model Transfer {
+  id           String    @id @default(uuid()) @db.Uuid
+  caseId       String    @map("case_id") @db.Uuid
+  fromBureauId String    @map("from_bureau_id") @db.Uuid
+  toBureauId   String    @map("to_bureau_id") @db.Uuid
+  reason       String
+  sentAt       DateTime  @map("sent_at") @db.Timestamptz(3)
+  acceptedAt   DateTime? @map("accepted_at") @db.Timestamptz(3)
+  acceptedById String?   @map("accepted_by") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  case       Case   @relation(fields: [caseId], references: [id])
+  fromBureau Bureau @relation("TransferFrom", fields: [fromBureauId], references: [id])
+  toBureau   Bureau @relation("TransferTo", fields: [toBureauId], references: [id])
+  acceptedBy User?  @relation(fields: [acceptedById], references: [id])
+
+  @@index([caseId, sentAt])
+  @@map("transfers")
+}
+
+model Document {
+  id           String   @id @default(uuid()) @db.Uuid
+  caseId       String   @map("case_id") @db.Uuid
+  name         String
+  fileKey      String   @map("file_key")
+  sha256       String
+  uploadedById String   @map("uploaded_by") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  case       Case @relation(fields: [caseId], references: [id])
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+
+  @@map("documents")
+}
+
+// ---------- Coordination ----------
+
+model Suggestion {
+  id            String           @id @default(uuid()) @db.Uuid
+  type          SuggestionType
+  caseAId       String           @map("case_a_id") @db.Uuid
+  caseBId       String?          @map("case_b_id") @db.Uuid
+  institutionId String?          @map("institution_id") @db.Uuid
+  confidence    Int
+  /// [{ signal, detail }] shown on the card as "Why we think so".
+  reasons       Json
+  status        SuggestionStatus @default(PENDING)
+  decidedById   String?          @map("decided_by") @db.Uuid
+  decidedAt     DateTime?        @map("decided_at") @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  caseA       Case         @relation("SuggestionCaseA", fields: [caseAId], references: [id])
+  caseB       Case?        @relation("SuggestionCaseB", fields: [caseBId], references: [id])
+  institution Institution? @relation(fields: [institutionId], references: [id])
+  decidedBy   User?        @relation(fields: [decidedById], references: [id])
+
+  @@index([status, type])
+  @@index([caseAId, caseBId])
+  @@map("suggestions")
+}
+
+/// lead_bureau_id set but lead_confirmed_by empty = lead proposed, not yet confirmed.
+model CaseGroup {
+  id                String      @id @default(uuid()) @db.Uuid
+  institutionId     String      @map("institution_id") @db.Uuid
+  leadBureauId      String?     @map("lead_bureau_id") @db.Uuid
+  leadConfirmedById String?     @map("lead_confirmed_by") @db.Uuid
+  status            GroupStatus @default(OPEN)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  institution     Institution        @relation(fields: [institutionId], references: [id])
+  leadBureau      Bureau?            @relation(fields: [leadBureauId], references: [id])
+  leadConfirmedBy User?              @relation(fields: [leadConfirmedById], references: [id])
+  cases           Case[]
+  ackRequests     AckRequest[]
+  notes           CoordinationNote[]
+  alerts          Alert[]
+
+  @@map("case_groups")
+}
+
+model AckRequest {
+  id            String    @id @default(uuid()) @db.Uuid
+  groupId       String    @map("group_id") @db.Uuid
+  caseId        String    @map("case_id") @db.Uuid
+  action        String
+  /// The held action's input (outcome, remarks, target bureau…), replayed on approval.
+  payload       Json      @default("{}")
+  requestedById String    @map("requested_by") @db.Uuid
+  status        AckStatus @default(PENDING)
+  decidedById   String?   @map("decided_by") @db.Uuid
+  decidedAt     DateTime? @map("decided_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  group       CaseGroup @relation(fields: [groupId], references: [id])
+  case        Case      @relation(fields: [caseId], references: [id])
+  requestedBy User      @relation("AckRequestedBy", fields: [requestedById], references: [id])
+  decidedBy   User?     @relation("AckDecidedBy", fields: [decidedById], references: [id])
+
+  @@index([groupId, status])
+  @@map("ack_requests")
+}
+
+model CoordinationNote {
+  id           String   @id @default(uuid()) @db.Uuid
+  groupId      String   @map("group_id") @db.Uuid
+  fromBureauId String   @map("from_bureau_id") @db.Uuid
+  toBureauId   String   @map("to_bureau_id") @db.Uuid
+  body         String
+  sentById     String   @map("sent_by") @db.Uuid
+  sentAt       DateTime @map("sent_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  group      CaseGroup @relation(fields: [groupId], references: [id])
+  fromBureau Bureau    @relation("NoteFrom", fields: [fromBureauId], references: [id])
+  toBureau   Bureau    @relation("NoteTo", fields: [toBureauId], references: [id])
+  sentBy     User      @relation(fields: [sentById], references: [id])
+
+  @@map("coordination_notes")
+}
+
+// ---------- Alerts ----------
+
+model Alert {
+  id         String      @id @default(uuid()) @db.Uuid
+  type       AlertType
+  level      AlertLevel
+  /// Stops repeats: one alert per (case or group, type, level).
+  dedupeKey  String      @unique @map("dedupe_key")
+  caseId     String?     @map("case_id") @db.Uuid
+  groupId    String?     @map("group_id") @db.Uuid
+  bureauId   String?     @map("bureau_id") @db.Uuid
+  userId     String?     @map("user_id") @db.Uuid
+  message    String
+  status     AlertStatus @default(OPEN)
+  resolvedAt DateTime?   @map("resolved_at") @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  case   Case?      @relation(fields: [caseId], references: [id])
+  group  CaseGroup? @relation(fields: [groupId], references: [id])
+  bureau Bureau?    @relation(fields: [bureauId], references: [id])
+  user   User?      @relation(fields: [userId], references: [id])
+
+  @@index([status, bureauId])
+  @@index([status, userId])
+  @@map("alerts")
+}
+
+// ---------- Configuration ----------
+
+/// A rule without a category is the bureau's default.
+model SlaRule {
+  id             String   @id @default(uuid()) @db.Uuid
+  bureauId       String   @map("bureau_id") @db.Uuid
+  category       String?
+  dueDays        Int      @map("due_days")
+  warnBeforeDays Int      @map("warn_before_days")
+  /// [{ afterDays, to }], to = "assigned officer" | "bureau head" | "senior management"
+  escalation     Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  bureau Bureau @relation(fields: [bureauId], references: [id])
+
+  @@unique([bureauId, category])
+  @@map("sla_rules")
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Uuid
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}
