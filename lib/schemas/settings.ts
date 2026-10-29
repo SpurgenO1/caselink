@@ -43,6 +43,8 @@ export const DetectionSettings = z.object({
   bridgeSourceBureau: z.string().default("PGRC"),
   /** ...become a suggested systemic case in this one. Also the regulatory lead in the Lead Bureau Protocol. */
   regulatoryBureau: z.string().default("RB"),
+  /** An acknowledgement request waiting longer than this is escalated to senior management. */
+  staleAckDays: z.number().int().positive().default(3),
 });
 
 export const FingerprintSettings = z.object({
@@ -102,6 +104,7 @@ export const defaultSettings: { [K in SettingKey]: SettingValue<K> } = {
     maxSuggestionsPerCase: 5,
     bridgeSourceBureau: "PGRC",
     regulatoryBureau: "RB",
+    staleAckDays: 3,
   },
   fingerprint: {
     issueKeywords: {

@@ -53,6 +53,10 @@ The officer types the institution as written. `GET /api/v1/institutions/match` n
 
 Linked cases form a **case group** with one lead bureau. An officer proposes the lead; the default is RB if it has started action, otherwise the bureau with the earliest case. Senior management confirms or overrides it. When an officer disposes or transfers a case whose group still has an open case in another bureau, the API answers `409 ACTION_CONFLICT` and the screen shows a warning that needs a reason. If the officer's bureau is an **observer**, the action is not done: it becomes an **acknowledgement request** for the lead bureau. When the lead (or senior management) acknowledges it, the held action runs with the original officer recorded as the actor. The **bridge** scan (after each PGRC save, and in the seed) suggests a systemic RB case when 10+ PGRC complaints share an institution and issue within 60 days. The **false-closure** check flags a closure as doubtful when a complaint on the same issue arrives within 30 days of disposal. Every number lives in `settings.detection`.
 
+## Alerts and the demo clock in one paragraph
+
+`lib/engines/sla/check.ts` (`runChecks()`) works out every timed alert and flag from scratch each run, using `clock.now()`. It raises what is new, reopens what is true again, resolves what has cleared, and logs each change. That makes it safe to run hourly, after every clock move, and after **Reset**, so the demo can be rehearsed any number of times. It runs in three ways: Supabase `pg_cron` calls `POST /api/v1/jobs/sla-check` with the `x-job-secret` header (see `prisma/sql/02-cron-sla-check.sql`), Admin → **Run SLA check now**, and automatically after **+1 / +7 / +30 days** or **Reset**. While the clock is moved, the date pill in the top bar is amber. A fresh seed has no deadline alerts until the first check runs.
+
 ## Planted demo scenarios (seed)
 
 - **Overlap**: Thamirabarani Institute of Technology has an open RB case ("Thamirabarani Inst. of Tech.") and an open PGRC case ("Tamirabarani Institute of Technology"). Neither complaint cites the Permanent ID.
@@ -72,6 +76,6 @@ Linked cases form a **case group** with one lead bureau. An officer proposes the
 - [x] Phase 1: cases list (search, 6 filter chips, saved views, paging), 3-step registration, case detail (stepper, next action, timeline, documents, fingerprint, transfers), assign / start / notice / reply / remark / transfer / accept / dispose / reopen
 - [x] Phase 2: live "Did you mean…" institution matching (pg_trgm + pincode / district / email / phone clues, with reasons), rule-based complaint fingerprint (editable chips), overlap and duplicate detection on save, overlaps inbox with Link / Not related, case groups with a proposed lead bureau, alias learning
 - [x] Phase 3: case groups and the Lead Bureau Protocol (propose / confirm / override), action-conflict warning, observer final actions held as acknowledgement requests, coordination note (pre-filled, sent in-app, PDF), Grievance-to-Regulation Bridge, False Closure Detector
-- [ ] Phase 4: alerts and SLA
+- [x] Phase 4: `runChecks()` (SLA reminder, breach, escalation ladder, stale assignments, orphan transfers, ping-pong, stale acknowledgements, bridge scan, next action), cron job route with secret header, demo clock (+1 / +7 / +30, reset, run now), notifications bell, SLA rules editor
 - [ ] Phase 5: dashboard, Institution 360, reports, admin
 - [ ] Phase 6: polish

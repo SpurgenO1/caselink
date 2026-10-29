@@ -12,6 +12,7 @@ import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/input";
+import { useMe } from "@/components/layout/use-me";
 import { api } from "@/lib/api-client";
 import type { NextAction } from "@/lib/engines/sla/next-action";
 import type { CaseAction, CaseStatus, SuggestionType } from "@/lib/schemas";
@@ -351,8 +352,24 @@ function Fingerprint({ c }: { c: Detail }) {
 }
 
 function Transfers({ c }: { c: Detail }) {
+  const { data: me } = useMe();
   if (c.transfers.length === 0) return <p className="text-sm text-muted">This case has not been transferred.</p>;
+  const path = [c.transfers[0].fromBureau.code, ...c.transfers.map((t) => t.toBureau.code)];
+  const today = me?.clock.now ?? c.transfers.at(-1)!.sentAt;
+  const transitDays = c.transfers.reduce(
+    (sum, t) => sum + Math.max(0, Math.floor((new Date(t.acceptedAt ?? today).getTime() - new Date(t.sentAt).getTime()) / 86_400_000)),
+    0,
+  );
+  const returned = path.some((b, i) => path.indexOf(b) < i - 1);
   return (
+    <>
+    <div className={cn("mb-4 rounded-lg p-3 text-sm", returned ? "bg-transferred-bg text-transferred" : "bg-page")}>
+      <p className="font-medium">Path: {path.join(" → ")}</p>
+      <p className="text-xs">
+        {transitDays} day{transitDays === 1 ? "" : "s"} in transit
+        {returned && " · came back to a bureau it had already left (ping-pong)"}
+      </p>
+    </div>
     <ol className="space-y-4">
       {c.transfers.map((t) => (
         <li key={t.id} className="rounded-lg border border-line p-4">
@@ -369,6 +386,7 @@ function Transfers({ c }: { c: Detail }) {
         </li>
       ))}
     </ol>
+    </>
   );
 }
 

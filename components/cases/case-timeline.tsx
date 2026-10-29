@@ -1,6 +1,8 @@
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Bell,
+  BellOff,
   CheckCircle2,
   Clock,
   Layers,
@@ -64,6 +66,8 @@ const EVENT: Record<string, { label: string; icon: LucideIcon }> = {
   NOTE_SENT: { label: "Coordination note sent", icon: Mail },
   CLOSURE_DOUBTFUL: { label: "Closure marked doubtful", icon: AlertTriangle },
   BRIDGE_SUGGESTED: { label: "Systemic case suggested", icon: Layers },
+  ALERT_RAISED: { label: "Alert raised", icon: Bell },
+  ALERT_RESOLVED: { label: "Alert cleared", icon: BellOff },
 };
 
 /** Time-stamped history: who, which bureau, when, remarks. Newest first. */

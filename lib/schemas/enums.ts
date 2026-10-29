@@ -131,3 +131,6 @@ export const Source = z.enum(sources);
 /** Bureau officers act on their own bureau's cases; regional officers on their region's. */
 export const OFFICER_ROLES: Role[] = ["RB_OFFICER", "PGRC_OFFICER", "CELL_OFFICER"];
 export const CASE_WORKER_ROLES: Role[] = [...OFFICER_ROLES, "REGIONAL_OFFICER"];
+
+/** Alert keys that clear themselves when the condition goes away (SLA check, acknowledgements). */
+export const selfClearingAlertPrefixes = ["sla-warn:", "sla-breach:", "escalation:", "stale:", "orphan:", "pingpong:", "ack-stale:", "ack:"];

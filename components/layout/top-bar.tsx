@@ -1,13 +1,13 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { Bell, CalendarClock, LogOut, Search } from "lucide-react";
+import { CalendarClock, LogOut, Search } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { roleLabel } from "@/lib/schemas";
 import { cn, formatDate } from "@/lib/utils";
+import { AlertsMenu } from "./alerts-menu";
 import type { Me } from "./use-me";
 
 export function TopBar({ me }: { me?: Me }) {
@@ -75,18 +75,7 @@ export function TopBar({ me }: { me?: Me }) {
           </span>
         )}
 
-        <Link
-          href="/dashboard"
-          className="relative rounded-lg p-2 text-muted hover:bg-page hover:text-ink"
-          aria-label={`Notifications${me?.badges.alerts ? `, ${me.badges.alerts} open` : ""}`}
-        >
-          <Bell className="size-5" aria-hidden />
-          {me?.badges.alerts ? (
-            <span className="absolute top-1 right-1 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-semibold text-white">
-              {me.badges.alerts > 99 ? "99+" : me.badges.alerts}
-            </span>
-          ) : null}
-        </Link>
+        <AlertsMenu count={me?.badges.alerts ?? 0} />
 
         {me && (
           <div className="flex items-center gap-3 border-l border-line pl-3">
