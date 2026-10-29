@@ -21,6 +21,39 @@ export const CaseListQuery = z.object({
 });
 export type CaseListQuery = z.infer<typeof CaseListQuery>;
 
+export const FingerprintInput = z.object({
+  issueType: z.string().trim().min(2).max(60),
+  year: z.number().int().min(2000).max(2100).nullable(),
+  course: z.string().trim().max(60).nullable(),
+  amount: z.number().int().min(0).max(1_000_000_000).nullable(),
+  remedy: z.string().trim().max(60).nullable(),
+});
+export type FingerprintInput = z.infer<typeof FingerprintInput>;
+
+/** Clues the officer can add on step 1 to help matching. */
+const matchClues = {
+  pincode: optional(z.string().trim().regex(/^[1-9]\d{5}$/, "Pincode has 6 digits")),
+  district: optional(z.string().trim().max(80)),
+};
+
+export const InstitutionMatchQuery = z.object({
+  name: z.string().trim().min(3, "Type at least 3 characters").max(300),
+  ...matchClues,
+});
+
+/** Dry run of a save: fingerprint, institution candidates and likely overlaps. Writes nothing. */
+export const CasePreviewInput = z.object({
+  rawInstitutionName: z.string().trim().min(3).max(300),
+  institutionId: optional(z.string().uuid()),
+  description: optional(z.string().max(10_000)),
+  category: optional(z.string().max(60)),
+  bureauId: optional(z.string().uuid()),
+  receivedOn: optional(isoDate),
+  fingerprint: optional(FingerprintInput),
+  ...matchClues,
+});
+export type CasePreviewInput = z.infer<typeof CasePreviewInput>;
+
 export const CreateCaseInput = z.object({
   institutionId: optional(z.string().uuid()),
   rawInstitutionName: z.string().trim().min(3, "Enter the institution name as written in the complaint").max(300),
@@ -31,6 +64,9 @@ export const CreateCaseInput = z.object({
   description: z.string().trim().min(20, "Describe the complaint in at least 20 characters").max(10_000),
   /** Regional officers and senior management choose the bureau; officers register into their own. */
   bureauId: optional(z.string().uuid()),
+  /** Officer-corrected fingerprint; extracted from the text when missing. */
+  fingerprint: optional(FingerprintInput),
+  ...matchClues,
 });
 export type CreateCaseInput = z.infer<typeof CreateCaseInput>;
 
@@ -59,3 +95,11 @@ export const DisposeInput = z.object({
 export const ReopenInput = z.object({
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(2000),
 });
+
+export const SuggestionListQuery = z.object({
+  type: optional(z.enum(["DUPLICATE", "OVERLAP", "BRIDGE", "FALSE_CLOSURE"])),
+  status: z.enum(["PENDING", "LINKED", "NOT_RELATED"]).default("PENDING"),
+  caseId: optional(z.string().uuid()),
+});
+
+export const DecideSuggestionInput = z.object({ remarks: optional(remarks) });

@@ -14,7 +14,9 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
 import type { NextAction } from "@/lib/engines/sla/next-action";
-import type { CaseAction, CaseStatus } from "@/lib/schemas";
+import type { CaseAction, CaseStatus, SuggestionType } from "@/lib/schemas";
+import { ConfidenceMeter } from "@/components/overlaps/confidence-meter";
+import { WhyList, type Reason } from "@/components/overlaps/why-list";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 
 type Detail = {
@@ -55,6 +57,8 @@ type Detail = {
   } | null;
   nextAction: NextAction;
   allowedActions: CaseAction[];
+  institutionMatch: { method: string; confidence: number | null; level: "High" | "Medium" | null; reasons: Reason[] } | null;
+  pendingSuggestions: { id: string; type: SuggestionType; confidence: number; other: { id: string; caseNo: string; bureau: { name: string } } | null }[];
 };
 
 const TABS = ["Timeline", "Documents", "Fingerprint", "Transfers"] as const;
@@ -96,6 +100,8 @@ export function CaseDetail({ id }: { id: string }) {
           {c.assignedTo ? `Officer: ${c.assignedTo.name}` : "No officer assigned"}
         </p>
       </header>
+
+      {c.pendingSuggestions.length > 0 && <OverlapBanner suggestions={c.pendingSuggestions} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
@@ -177,6 +183,26 @@ export function CaseDetail({ id }: { id: string }) {
               </dl>
             </CardBody>
           </Card>
+
+          {c.institution && (
+            <Card>
+              <CardHeader><CardTitle>Institution match</CardTitle></CardHeader>
+              <CardBody className="space-y-3 text-sm">
+                <p>
+                  Written as “{c.rawInstitutionName}”, confirmed by the registering officer as{" "}
+                  <span className="font-medium">{c.institution.name}</span>.
+                </p>
+                {c.institutionMatch?.confidence != null ? (
+                  <>
+                    <ConfidenceMeter value={c.institutionMatch.confidence} level={c.institutionMatch.level} />
+                    <WhyList reasons={c.institutionMatch.reasons} title={null} />
+                  </>
+                ) : (
+                  <p className="text-muted">Chosen directly; no fuzzy match was needed.</p>
+                )}
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader><CardTitle>Linked cases</CardTitle></CardHeader>
@@ -311,5 +337,33 @@ function Transfers({ c }: { c: Detail }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function OverlapBanner({ suggestions }: { suggestions: Detail["pendingSuggestions"] }) {
+  const overlaps = suggestions.filter((s) => s.type === "OVERLAP");
+  const title = overlaps.length > 0 ? "Potential Overlapping Cases – Coordination Required" : "Possible duplicate";
+  return (
+    <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-card border border-overlap/30 bg-overlap-bg p-4" role="status">
+      <div>
+        <p className="flex items-center gap-2 font-semibold text-overlap">
+          <GitMerge className="size-4" aria-hidden /> {title}
+        </p>
+        <ul className="mt-1 text-sm">
+          {suggestions.map((s) => (
+            <li key={s.id}>
+              {s.type === "OVERLAP" ? "May overlap with" : "May duplicate"}{" "}
+              {s.other ? (
+                <Link href={`/cases/${s.other.id}`} className="font-medium text-accent hover:underline">{s.other.caseNo}</Link>
+              ) : "another case"}
+              {s.other && <span className="text-muted"> ({s.other.bureau.name})</span>} · {s.confidence}% confidence
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Link href="/overlaps" className="text-sm font-medium text-overlap underline underline-offset-2">
+        Review in the overlaps inbox
+      </Link>
+    </section>
   );
 }

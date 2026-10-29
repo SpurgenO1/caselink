@@ -4,6 +4,9 @@ import {
   CircleDot,
   FilePlus2,
   FileUp,
+  GitMerge,
+  Link2,
+  Unlink,
   Inbox,
   Mail,
   MailOpen,
@@ -43,6 +46,9 @@ const EVENT: Record<string, { label: string; icon: LucideIcon }> = {
   REOPENED: { label: "Reopened", icon: RotateCcw },
   DOCUMENT_UPLOADED: { label: "Document uploaded", icon: FileUp },
   STATUS_CHANGED: { label: "Status changed", icon: CircleDot },
+  SUGGESTIONS_RAISED: { label: "Possible overlap found", icon: GitMerge },
+  LINKED: { label: "Linked with another case", icon: Link2 },
+  NOT_RELATED: { label: "Marked not related", icon: Unlink },
 };
 
 /** Time-stamped history: who, which bureau, when, remarks. Newest first. */
