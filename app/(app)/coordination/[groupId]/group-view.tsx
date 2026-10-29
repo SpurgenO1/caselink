@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Crown, Download, Eye, Mail, RotateCcw, Send, ShieldCheck, ShieldX } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, Crown, Download, Eye, Mail, RotateCcw, Scale, Send, ShieldCheck, ShieldX } from "lucide-react";
 import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
 import { useMe } from "@/components/layout/use-me";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ const ACTIVITY: Record<string, string> = {
   ACK_OVERRIDDEN: "Acknowledged by senior management",
   ACK_REJECTED: "Not agreed",
   NOTE_SENT: "Coordination note sent",
+  CONTRADICTION_FOUND: "Opposite outcomes found",
 };
 
 export function GroupView({ id }: { id: string }) {
@@ -88,6 +89,17 @@ export function GroupView({ id }: { id: string }) {
           {g.bureaus.length} bureaus
         </p>
       </header>
+
+      {g.cases.some((c) => c.flags.includes("CONTRADICTION")) && (
+        <section className="mb-6 flex items-start gap-2 rounded-card border border-danger/30 bg-danger-bg p-4 text-sm text-danger" role="alert">
+          <Scale className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            <span className="font-semibold">Contradictory outcomes.</span> Linked cases in this group were closed with opposite
+            results ({g.cases.filter((c) => c.flags.includes("CONTRADICTION")).map((c) => c.caseNo).join(", ")}). Review them together;
+            reopen one if the outcomes cannot both stand.
+          </span>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">

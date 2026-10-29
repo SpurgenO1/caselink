@@ -67,6 +67,8 @@ export const caseFlags = [
   "ORPHAN",
   "PING_PONG",
   "DOUBTFUL_CLOSURE",
+  "CONTRADICTION",
+  "CHECK_GENUINE",
 ] as const;
 export const CaseFlag = z.enum(caseFlags);
 export type CaseFlag = z.infer<typeof CaseFlag>;
@@ -79,6 +81,8 @@ export const flagLabel: Record<CaseFlag, string> = {
   ORPHAN: "Transfer not accepted",
   PING_PONG: "Ping-pong",
   DOUBTFUL_CLOSURE: "Doubtful closure",
+  CONTRADICTION: "Contradictory outcomes",
+  CHECK_GENUINE: "Needs verification",
 };
 
 export const alertTypes = [
@@ -94,6 +98,8 @@ export const alertTypes = [
   "BRIDGE",
   "ACK_REQUEST",
   "COORDINATION_NOTE",
+  "CONTRADICTION",
+  "GENUINENESS",
 ] as const;
 export const AlertType = z.enum(alertTypes);
 export type AlertType = z.infer<typeof AlertType>;
@@ -134,3 +140,25 @@ export const CASE_WORKER_ROLES: Role[] = [...OFFICER_ROLES, "REGIONAL_OFFICER"];
 
 /** Alert keys that clear themselves when the condition goes away (SLA check, acknowledgements). */
 export const selfClearingAlertPrefixes = ["sla-warn:", "sla-breach:", "escalation:", "stale:", "orphan:", "pingpong:", "ack-stale:", "ack:"];
+
+/** Recorded when a case is disposed; the contradiction check compares these across linked cases. */
+export const outcomeTypes = ["UPHELD", "PARTLY_UPHELD", "NOT_SUBSTANTIATED", "WITHDRAWN", "OTHER"] as const;
+export const OutcomeType = z.enum(outcomeTypes);
+export type OutcomeType = z.infer<typeof OutcomeType>;
+
+export const outcomeTypeLabel: Record<OutcomeType, string> = {
+  UPHELD: "Complaint upheld",
+  PARTLY_UPHELD: "Partly upheld",
+  NOT_SUBSTANTIATED: "Not substantiated",
+  WITHDRAWN: "Withdrawn by complainant",
+  OTHER: "Other",
+};
+
+/** Which way an outcome points. Opposite directions on linked cases are a contradiction. */
+export const outcomeDirection: Record<OutcomeType, "for" | "against" | null> = {
+  UPHELD: "for",
+  PARTLY_UPHELD: "for",
+  NOT_SUBSTANTIATED: "against",
+  WITHDRAWN: null,
+  OTHER: null,
+};

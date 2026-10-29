@@ -3,6 +3,7 @@ import { assertId, errors } from "@/lib/api";
 import { OFFICER_ROLES, type CurrentUser } from "@/lib/auth";
 import { now } from "@/lib/clock";
 import { logEvent } from "@/lib/engines/audit/log";
+import { findContradictions } from "@/lib/engines/coordination/contradiction";
 import { defaultLead, groupFlags } from "@/lib/engines/coordination/lead";
 import { buildNoteDraft } from "@/lib/engines/coordination/note";
 import { normalizeName } from "@/lib/engines/matching/normalize";
@@ -99,6 +100,8 @@ export async function linkIntoGroup(
       at: opts.at,
     });
   }
+  // Two cases that were already closed may disagree.
+  await syncContradictions(tx, groupId, opts.at);
   return { groupId, aliasesSaved };
 }
 
@@ -345,4 +348,70 @@ export async function getNote(user: CurrentUser, groupId: string, noteId: string
     await resolveAlerts(prisma, { dedupeKey: `note:${note.id}` });
   }
   return note;
+}
+
+/**
+ * Contradiction check for a whole group: every pair of disposed members with opposite outcomes
+ * gets the CONTRADICTION flag and an alert to the lead bureau and both bureaus. Recomputed after
+ * every disposal or reopening in the group, so a reopened case clears it again.
+ */
+export async function syncContradictions(tx: Tx, groupId: string, at: Date) {
+  const group = await tx.caseGroup.findUniqueOrThrow({ where: { id: groupId }, select: { leadBureauId: true, institutionId: true } });
+  const members = await tx.case.findMany({
+    where: { groupId },
+    select: { id: true, caseNo: true, bureauId: true, status: true, outcomeType: true, flags: true, bureau: { select: { name: true } } },
+  });
+  const disposed = members
+    .filter((m) => m.status === "DISPOSED")
+    .map((m) => ({ id: m.id, caseNo: m.caseNo, bureauId: m.bureauId, bureauName: m.bureau.name, outcomeType: m.outcomeType }));
+  const found = findContradictions(disposed);
+  const involved = new Set(found.flatMap((c) => [c.a.id, c.b.id]));
+
+  for (const m of members) {
+    const has = m.flags.includes("CONTRADICTION");
+    if (has === involved.has(m.id)) continue;
+    await tx.case.update({
+      where: { id: m.id },
+      data: { flags: has ? m.flags.filter((f) => f !== "CONTRADICTION") : [...m.flags, "CONTRADICTION"] },
+    });
+  }
+
+  const wanted = new Set<string>();
+  for (const c of found) {
+    const pair = [c.a.id, c.b.id].sort().join(":");
+    const bureaus = [...new Set([group.leadBureauId, c.a.bureauId, c.b.bureauId].filter((b): b is string => Boolean(b)))];
+    const fresh = await raiseAlerts(
+      tx,
+      bureaus.map((bureauId) => {
+        const dedupeKey = `contradiction:${pair}:${bureauId}`;
+        wanted.add(dedupeKey);
+        return {
+          type: "CONTRADICTION" as const,
+          level: "WARNING" as const,
+          dedupeKey,
+          groupId,
+          caseId: bureauId === c.b.bureauId ? c.b.id : c.a.id,
+          bureauId,
+          message: `Linked cases were closed with opposite outcomes: ${c.detail}.`,
+        };
+      }),
+    );
+    if (fresh) {
+      for (const id of [c.a.id, c.b.id]) {
+        await logEvent(tx, {
+          type: "CONTRADICTION_FOUND",
+          caseId: id,
+          institutionId: group.institutionId,
+          remarks: `Opposite outcomes on linked cases: ${c.detail}.`,
+          payload: { groupId, otherCaseId: id === c.a.id ? c.b.id : c.a.id },
+          at,
+        });
+      }
+    }
+  }
+  // Clear contradiction alerts that no longer hold (a case was reopened).
+  const stale = await tx.alert.findMany({ where: { groupId, status: "OPEN", dedupeKey: { startsWith: "contradiction:" } }, select: { id: true, dedupeKey: true } });
+  const gone = stale.filter((s) => !wanted.has(s.dedupeKey)).map((s) => s.id);
+  if (gone.length) await resolveAlerts(tx, { id: { in: gone } });
+  return found;
 }

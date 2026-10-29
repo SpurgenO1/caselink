@@ -55,10 +55,44 @@ export const FingerprintSettings = z.object({
   remedyKeywords: z.record(z.string(), z.array(z.string())),
 });
 
+export const CalendarPeriod = z.object({
+  name: z.string().min(2),
+  /** MM-DD, inclusive. A period may wrap the year end (from 11-15 to 01-15). */
+  from: z.string().regex(/^\d{2}-\d{2}$/),
+  to: z.string().regex(/^\d{2}-\d{2}$/),
+  issues: z.array(z.string()),
+  boost: z.number(),
+  reason: z.string(),
+});
+export type CalendarPeriod = z.infer<typeof CalendarPeriod>;
+
+/** Calendar-aware priority: points that make up a case's priority score. */
+export const PrioritySettings = z.object({
+  urgentIssue: z.number(),
+  perDayLate: z.number(),
+  maxLate: z.number(),
+  dueSoonDays: z.number().int(),
+  dueSoon: z.number(),
+  linked: z.number(),
+  high: z.number(),
+  medium: z.number(),
+  calendar: z.array(CalendarPeriod),
+});
+
+/** Genuineness check: signals that a complaint should be verified before acting on it. */
+export const GenuinenessSettings = z.object({
+  minLength: z.number().int(),
+  copyPasteSimilarity: z.number().min(0).max(1),
+  copyPasteWindowDays: z.number().int(),
+  requireDetail: z.boolean(),
+});
+
 export const settingSchemas = {
   matching: MatchingSettings,
   detection: DetectionSettings,
   fingerprint: FingerprintSettings,
+  priority: PrioritySettings,
+  genuineness: GenuinenessSettings,
   clock_offset_days: z.number().int(),
   last_sla_run_at: z.string().nullable(),
 } as const;
@@ -124,6 +158,48 @@ export const defaultSettings: { [K in SettingKey]: SettingValue<K> } = {
       inspection: ["inspection", "inspect", "visit the college"],
       "release of certificate": ["release", "return my certificate", "return certificates"],
     },
+  },
+  priority: {
+    urgentIssue: 50,
+    perDayLate: 2,
+    maxLate: 30,
+    dueSoonDays: 5,
+    dueSoon: 15,
+    linked: 10,
+    high: 50,
+    medium: 25,
+    calendar: [
+      {
+        name: "Admission and counselling season",
+        from: "06-01",
+        to: "09-30",
+        issues: ["admission", "fee refund"],
+        boost: 20,
+        reason: "Admission season: seats and refunds are time-critical",
+      },
+      {
+        name: "Semester exams and results",
+        from: "11-15",
+        to: "01-15",
+        issues: ["certificate withheld"],
+        boost: 15,
+        reason: "Exam and results season: withheld documents block students",
+      },
+      {
+        name: "Placement and higher-studies applications",
+        from: "03-01",
+        to: "05-31",
+        issues: ["certificate withheld"],
+        boost: 15,
+        reason: "Application season: transcripts and certificates are needed now",
+      },
+    ],
+  },
+  genuineness: {
+    minLength: 60,
+    copyPasteSimilarity: 0.92,
+    copyPasteWindowDays: 30,
+    requireDetail: true,
   },
   clock_offset_days: 0,
   last_sla_run_at: null,

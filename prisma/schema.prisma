@@ -68,6 +68,8 @@ enum AlertType {
   BRIDGE
   ACK_REQUEST
   COORDINATION_NOTE
+  CONTRADICTION
+  GENUINENESS
 }
 
 enum AlertLevel {
@@ -230,6 +232,10 @@ model Case {
   slaDueOn           DateTime?  @map("sla_due_on") @db.Date
   disposedOn         DateTime?  @map("disposed_on") @db.Date
   outcome            String?
+  /// UPHELD | PARTLY_UPHELD | NOT_SUBSTANTIATED | WITHDRAWN | OTHER, chosen when disposing.
+  outcomeType        String?    @map("outcome_type")
+  /// Genuineness check: { status: NEEDS_CHECK | VERIFIED, reasons, by, at }.
+  verification       Json?
   /// How the institution was matched when the case was saved: { method, confidence, reasons }.
   institutionMatch   Json?      @map("institution_match")
   /// Computed by the SLA check: { reason, who, action }.

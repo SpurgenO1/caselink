@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { api } from "@/lib/api-client";
+import { ResponsivenessLabel, type ResponsivenessInfo } from "@/components/institutions/responsiveness";
 import { ErrorState, SkeletonLines } from "@/components/ui/states";
 
 type Page = {
@@ -18,6 +19,7 @@ type Page = {
   rows: {
     id: string; name: string; permanentId: string; district: string | null; state: string | null;
     region: { code: string; name: string } | null; trust: { name: string } | null; openCases: number; totalCases: number;
+    responsiveness: ResponsivenessInfo;
   }[];
 };
 
@@ -74,6 +76,7 @@ export function InstitutionsList() {
                   <th className="px-4 py-3 font-medium">Permanent ID</th>
                   <th className="px-4 py-3 font-medium">Place</th>
                   <th className="px-4 py-3 font-medium">Region</th>
+                  <th className="px-4 py-3 font-medium">Responds to notices</th>
                   <th className="px-4 py-3 text-right font-medium">Open cases</th>
                   <th className="px-4 py-3 text-right font-medium">All cases</th>
                 </tr>
@@ -88,6 +91,7 @@ export function InstitutionsList() {
                     <td className="px-4 py-3 tabular-nums">{r.permanentId}</td>
                     <td className="px-4 py-3">{r.district}, {r.state}</td>
                     <td className="px-4 py-3" title={r.region?.name}>{r.region?.code}</td>
+                    <td className="px-4 py-3"><ResponsivenessLabel r={r.responsiveness} /></td>
                     <td className="px-4 py-3 text-right tabular-nums">{r.openCases}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{r.totalCases}</td>
                   </tr>

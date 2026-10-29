@@ -87,12 +87,18 @@ export async function saveSlaRules(user: CurrentUser, rules: SlaRuleInput[]) {
 // ---------- thresholds and keywords ----------
 
 export async function getAdminSettings() {
-  const [matching, detection, fingerprint] = await Promise.all([getSetting("matching"), getSetting("detection"), getSetting("fingerprint")]);
-  return { matching, detection, fingerprint };
+  const [matching, detection, fingerprint, priority, genuineness] = await Promise.all([
+    getSetting("matching"),
+    getSetting("detection"),
+    getSetting("fingerprint"),
+    getSetting("priority"),
+    getSetting("genuineness"),
+  ]);
+  return { matching, detection, fingerprint, priority, genuineness };
 }
 
 export async function saveAdminSettings(user: CurrentUser, input: Partial<Awaited<ReturnType<typeof getAdminSettings>>>) {
-  const keys = (["matching", "detection", "fingerprint"] as const).filter((k) => input[k]);
+  const keys = (["matching", "detection", "fingerprint", "priority", "genuineness"] as const).filter((k) => input[k]);
   if (!keys.length) throw errors.badRequest("Nothing to save.");
   await prisma.$transaction(async (tx) => {
     const before: Record<string, unknown> = {};

@@ -3,7 +3,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, History, Link2, Mail, MapPin, Phone, Users } from "lucide-react";
+import { ArrowLeft, History, Link2, Mail, MapPin, Network, Phone, Users } from "lucide-react";
+import { ResponsivenessDetail, type ResponsivenessInfo } from "@/components/institutions/responsiveness";
 import { useMe } from "@/components/layout/use-me";
 import { bureauColor } from "@/components/dashboard/chart-colors";
 import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
@@ -29,6 +30,13 @@ type Institution = {
   }[];
   groups: { id: string; leadBureau: { name: string } | null; _count: { cases: number } }[];
   firstCaseOn: string | null;
+  responsiveness: ResponsivenessInfo;
+  trustNetwork: {
+    name: string;
+    openTotal: number;
+    institutions: { id: string; name: string; district: string | null; current: boolean; open: number; issues: Record<string, number> }[];
+    patterns: { issue: string; institutions: string[] }[];
+  } | null;
 };
 type TimelineEvent = {
   id: string; type: string; at: string; remarks: string | null; fromStatus: CaseStatus | null; toStatus: CaseStatus | null;
@@ -192,17 +200,46 @@ export function InstitutionView({ id }: { id: string }) {
             </ul>
           </Card>
 
-          {i.trust && i.trust.institutions.length > 0 && (
+          <Card>
+            <CardHeader><CardTitle>Responsiveness to notices</CardTitle></CardHeader>
+            <CardBody><ResponsivenessDetail r={i.responsiveness} /></CardBody>
+          </Card>
+
+          {i.trustNetwork && (
             <Card>
-              <CardHeader><CardTitle>Same trust</CardTitle></CardHeader>
-              <CardBody>
-                <p className="mb-2 text-xs text-muted">{i.trust.name} also runs:</p>
-                <ul className="space-y-1 text-sm">
-                  {i.trust.institutions.map((t) => (
-                    <li key={t.id}>
-                      <Link href={`/institutions/${t.id}`} className="inline-flex items-center gap-1.5 text-accent hover:underline">
-                        <Building2 className="size-3.5" aria-hidden /> {t.name}
-                      </Link>
+              <CardHeader>
+                <CardTitle>Trust network</CardTitle>
+                <p className="text-xs text-muted">{i.trustNetwork.name} · {i.trustNetwork.openTotal} open cases across its colleges</p>
+              </CardHeader>
+              <CardBody className="space-y-3">
+                {i.trustNetwork.patterns.length > 0 && (
+                  <div className="rounded-lg bg-overlap-bg p-3 text-sm text-overlap" role="note">
+                    <p className="flex items-center gap-1.5 font-semibold"><Network className="size-4" aria-hidden /> Same issue at several colleges</p>
+                    <ul className="mt-1 list-disc pl-5 text-xs">
+                      {i.trustNetwork.patterns.map((pt) => (
+                        <li key={pt.issue}><span className="capitalize">{pt.issue}</span>: {pt.institutions.length} colleges</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <ul className="divide-y divide-line text-sm">
+                  {i.trustNetwork.institutions.map((t) => (
+                    <li key={t.id} className="py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        {t.current ? (
+                          <span className="font-medium">{t.name} <span className="text-xs font-normal text-muted">(this one)</span></span>
+                        ) : (
+                          <Link href={`/institutions/${t.id}`} className="font-medium text-accent hover:underline">{t.name}</Link>
+                        )}
+                        <span className="text-xs whitespace-nowrap text-muted tabular-nums">{t.open} open</span>
+                      </div>
+                      {Object.keys(t.issues).length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {Object.entries(t.issues).map(([issue, n]) => (
+                            <span key={issue} className="rounded-full border border-line px-2 py-0.5 text-[11px] capitalize">{issue} · {n}</span>
+                          ))}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

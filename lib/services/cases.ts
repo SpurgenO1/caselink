@@ -6,13 +6,16 @@ import { addDays, daysBetween, now, toDateOnly } from "@/lib/clock";
 import { logEvent } from "@/lib/engines/audit/log";
 import { slaDueDate } from "@/lib/engines/sla/due";
 import { computeNextAction } from "@/lib/engines/sla/next-action";
+import { computePriority } from "@/lib/engines/sla/priority";
+import { isoDateIST } from "@/lib/utils";
 import { extractFingerprint } from "@/lib/engines/matching/fingerprint";
 import { matchInstitution } from "@/lib/engines/matching/match";
 import { findRelations, type Relation } from "@/lib/engines/matching/relations";
 import { findDoubtfulClosures, type DoubtfulClosure } from "@/lib/engines/coordination/false-closure";
-import { raiseAlerts } from "@/lib/services/alerts";
+import { raiseAlerts, resolveAlerts } from "@/lib/services/alerts";
+import { checkGenuineness } from "@/lib/engines/matching/genuineness";
 import { scanBridge } from "@/lib/services/bridge";
-import { syncGroupFlags } from "@/lib/services/groups";
+import { syncContradictions, syncGroupFlags } from "@/lib/services/groups";
 import { getSetting } from "@/lib/services/settings";
 import {
   actionLabel,
@@ -28,6 +31,7 @@ import {
   type CasePreviewInput,
   type CreateCaseInput,
   type FingerprintInput,
+  type OutcomeType,
   type RecordActionInput,
 } from "@/lib/schemas";
 
@@ -50,7 +54,19 @@ const listInclude = {
   },
   ackRequests: { where: { status: "PENDING" }, take: 1, select: { id: true, action: true, createdAt: true } },
   group: { select: { leadBureau: { select: { name: true } } } },
+  fingerprint: { select: { issueType: true } },
 } satisfies Prisma.CaseInclude;
+
+/** Settings and today's date for priority, read once per request. */
+async function priorityContext() {
+  const [cfg, fp, at] = await Promise.all([getSetting("priority"), getSetting("fingerprint"), now()]);
+  return { cfg, urgent: fp.urgentIssues, today: toDateOnly(at), monthDay: isoDateIST(at).slice(5) };
+}
+type PriorityContext = Awaited<ReturnType<typeof priorityContext>>;
+
+function priorityFor(c: { status: CaseStatus; flags: string[]; slaDueOn: Date | null; fingerprint: { issueType: string } | null }, p: PriorityContext) {
+  return computePriority({ ...c, issueType: c.fingerprint?.issueType ?? null }, p.today, p.monthDay, p.cfg, p.urgent);
+}
 
 function visibleWhere(user: CurrentUser): Prisma.CaseWhereInput {
   const region = regionScope(user);
@@ -85,17 +101,27 @@ export async function listCases(user: CurrentUser, q: CaseListQuery) {
   if (q.view === "linked") and.push({ groupId: { not: null } });
 
   const where: Prisma.CaseWhereInput = { AND: and };
-  const [total, rows, detection] = await Promise.all([
+  const pctx = await priorityContext();
+  const byPriority = q.sort === "priority";
+  const [total, fetched, detection] = await Promise.all([
     prisma.case.count({ where }),
     prisma.case.findMany({
       where,
       include: listInclude,
       orderBy: [{ receivedOn: "desc" }, { caseNo: "desc" }],
-      skip: (q.page - 1) * q.pageSize,
-      take: q.pageSize,
+      // Priority is computed, not stored, so that sort pages in memory (fine at prototype scale).
+      skip: byPriority ? 0 : (q.page - 1) * q.pageSize,
+      take: byPriority ? 2000 : q.pageSize,
     }),
     getSetting("detection"),
   ]);
+  const rows = byPriority
+    ? fetched
+        .map((c) => ({ c, score: priorityFor({ ...c, flags: withComputedFlags(c, today) }, pctx)?.score ?? -1 }))
+        .sort((a, b) => b.score - a.score)
+        .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
+        .map((x) => x.c)
+    : fetched;
 
   return {
     total,
@@ -115,6 +141,7 @@ export async function listCases(user: CurrentUser, q: CaseListQuery) {
       receivedOn: c.receivedOn,
       ageDays: daysBetween(c.receivedOn, c.disposedOn ?? today),
       nextAction: nextActionFor(c, today, detection),
+      priority: priorityFor({ ...c, flags: withComputedFlags(c, today) }, pctx),
     })),
   };
 }
@@ -210,6 +237,7 @@ export async function getCase(user: CurrentUser, id: string) {
     ageDays: daysBetween(c.receivedOn, c.disposedOn ?? today),
     nextAction: nextActionFor(c, today, detection),
     pendingAck: c.ackRequests[0] ?? null,
+    priority: priorityFor({ ...c, flags: withComputedFlags(c, today) }, await priorityContext()),
     // While a final action waits for the lead bureau, no other final action can be started.
     allowedActions: caseActions.filter(
       (a) => nextStatus(a, c.status) && mayDo(user, a, kase) && !(c.ackRequests.length && finalActions.includes(a)),
@@ -346,7 +374,32 @@ export async function previewCase(user: CurrentUser, input: CasePreviewInput) {
           matching,
         )
       : [];
-  return { fingerprint: extracted, candidates, relations };
+  const genuineness = input.description
+    ? await genuinenessReasons(prisma, {
+        description: input.description,
+        fingerprint,
+        institutionMatched: Boolean(input.institutionId),
+        receivedOn: input.receivedOn ? new Date(input.receivedOn) : toDateOnly(at),
+      })
+    : [];
+  return { fingerprint: extracted, candidates, relations, genuineness };
+}
+
+/** Reasons to verify a complaint before acting on it (empty = nothing to check). */
+async function genuinenessReasons(
+  db: Tx,
+  c: { id?: string; description: string; fingerprint: FingerprintInput; institutionMatched: boolean; receivedOn: Date },
+) {
+  const cfg = await getSetting("genuineness", db);
+  const recent = await db.case.findMany({
+    where: {
+      ...(c.id ? { id: { not: c.id } } : {}),
+      receivedOn: { gte: addDays(c.receivedOn, -cfg.copyPasteWindowDays), lte: addDays(c.receivedOn, 1) },
+    },
+    select: { caseNo: true, description: true },
+    take: 500,
+  });
+  return checkGenuineness(c, recent, cfg);
 }
 
 export async function createCase(user: CurrentUser, input: CreateCaseInput) {
@@ -387,6 +440,40 @@ export async function createCase(user: CurrentUser, input: CreateCaseInput) {
       description: input.description,
       institutionMatch,
     }, fingerprint, at, Boolean(input.fingerprint));
+
+    // Genuineness: flag for verification with reasons; never reject.
+    const doubts = await genuinenessReasons(tx, {
+      id: created.id,
+      description: input.description,
+      fingerprint,
+      institutionMatched: Boolean(created.institutionId),
+      receivedOn: created.receivedOn,
+    });
+    if (doubts.length) {
+      await tx.case.update({
+        where: { id: created.id },
+        data: { flags: ["CHECK_GENUINE"], verification: { status: "NEEDS_CHECK", reasons: doubts } },
+      });
+      await raiseAlerts(tx, [
+        {
+          type: "GENUINENESS",
+          level: "INFO",
+          dedupeKey: `genuine:${created.id}`,
+          caseId: created.id,
+          bureauId: bureau.id,
+          message: `${created.caseNo} needs verification: ${doubts[0]}${doubts.length > 1 ? ` (+${doubts.length - 1} more)` : ""}.`,
+        },
+      ]);
+      await logEvent(tx, {
+        type: "GENUINENESS_FLAGGED",
+        caseId: created.id,
+        institutionId: created.institutionId,
+        bureauId: bureau.id,
+        remarks: `Needs verification: ${doubts.join("; ")}.`,
+        payload: { reasons: doubts },
+        at,
+      });
+    }
 
     // A re-complaint soon after a disposal makes that closure doubtful; it is not also a duplicate.
     const doubtful = created.institutionId
@@ -711,7 +798,7 @@ async function coordinationGate(
 }
 
 type TransferInputs = { toBureauId: string; reason: string };
-type DisposeInputs = { outcome: string; remarks?: string };
+type DisposeInputs = { outcome: string; outcomeType?: OutcomeType; remarks?: string };
 
 async function doTransfer(tx: Tx, user: CurrentUser, c: Locked, input: TransferInputs, extra: Record<string, unknown> = {}) {
   if (input.toBureauId === c.bureauId) throw errors.badRequest("The case is already with this bureau.", { toBureauId: "Choose another bureau" });
@@ -736,16 +823,20 @@ async function doTransfer(tx: Tx, user: CurrentUser, c: Locked, input: TransferI
 const CLEARED_ON_DISPOSAL = ["BEYOND_SLA", "ESCALATED", "ORPHAN"];
 
 async function doDispose(tx: Tx, user: CurrentUser, c: Locked, input: DisposeInputs, extra: Record<string, unknown> = {}) {
-  return transition(tx, user, c, "DISPOSE", {
+  const outcomeType = input.outcomeType ?? "OTHER";
+  const updated = await transition(tx, user, c, "DISPOSE", {
     eventType: "DISPOSED",
     remarks: input.remarks ?? input.outcome,
-    payload: { outcome: input.outcome, ...extra },
+    payload: { outcome: input.outcome, outcomeType, ...extra },
     data: {
       outcome: input.outcome,
+      outcomeType,
       disposedOn: toDateOnly(await now()),
       flags: c.flags.filter((f) => !CLEARED_ON_DISPOSAL.includes(f)),
     },
   });
+  if (c.groupId) await syncContradictions(tx, c.groupId, await now());
+  return updated;
 }
 
 export async function transferCase(user: CurrentUser, id: string, input: TransferInputs & ConflictAck): Promise<FinalActionResult> {
@@ -780,7 +871,7 @@ export async function disposeCase(user: CurrentUser, id: string, input: DisposeI
   return prisma.$transaction(async (tx) => {
     const c = await lockCase(tx, id);
     assertAllowed(user, c, "DISPOSE");
-    const gate = await coordinationGate(tx, user, c, "DISPOSE", input, { outcome: input.outcome, remarks: input.remarks });
+    const gate = await coordinationGate(tx, user, c, "DISPOSE", input, { outcome: input.outcome, outcomeType: input.outcomeType, remarks: input.remarks });
     if ("held" in gate) return gate.held;
     const updated = await doDispose(tx, user, c, input, gate.conflict ? { conflict: gate.conflict } : {});
     return { id: updated.id, status: updated.status, held: false };
@@ -801,19 +892,28 @@ export async function executeHeldAction(
   const c = await lockCase(tx, ack.caseId);
   const extra = { ackRequestId: ack.id, acknowledgedBy: decider.name, acknowledgedById: decider.id };
   const p = ack.payload as Record<string, string | undefined>;
-  if (ack.action === "DISPOSE") return doDispose(tx, requester, c, { outcome: p.outcome!, remarks: p.remarks }, extra);
+  if (ack.action === "DISPOSE") {
+    return doDispose(tx, requester, c, { outcome: p.outcome!, outcomeType: p.outcomeType as OutcomeType | undefined, remarks: p.remarks }, extra);
+  }
   if (ack.action === "TRANSFER") return doTransfer(tx, requester, c, { toBureauId: p.toBureauId!, reason: p.reason! }, extra);
   throw errors.conflict("UNKNOWN_ACTION", "This held action cannot be run.");
 }
 
 export async function reopenInTx(tx: Tx, user: CurrentUser, id: string, reason: string) {
   const c = await lockCase(tx, id);
-  return transition(tx, user, c, "REOPEN", {
+  const updated = await transition(tx, user, c, "REOPEN", {
     eventType: "REOPENED",
     remarks: reason,
-    payload: { previousOutcome: c.outcome },
-    data: { outcome: null, disposedOn: null, flags: c.flags.filter((f) => f !== "DOUBTFUL_CLOSURE") },
+    payload: { previousOutcome: c.outcome, previousOutcomeType: c.outcomeType },
+    data: {
+      outcome: null,
+      outcomeType: null,
+      disposedOn: null,
+      flags: c.flags.filter((f) => f !== "DOUBTFUL_CLOSURE" && f !== "CONTRADICTION"),
+    },
   });
+  if (c.groupId) await syncContradictions(tx, c.groupId, await now());
+  return updated;
 }
 
 export async function reopenCase(user: CurrentUser, id: string, reason: string) {
@@ -845,6 +945,40 @@ export async function addDocument(
       at,
     });
     return created;
+  }, TX_OPTIONS);
+}
+
+/** An officer has checked a flagged complaint and found it genuine. Status does not change. */
+export async function verifyCase(user: CurrentUser, id: string, remarks: string) {
+  return prisma.$transaction(async (tx) => {
+    const c = await lockCase(tx, id);
+    if (!canWorkOnCase(user, { bureauId: c.bureauId, regionId: c.institution?.regionId ?? null })) {
+      throw errors.forbidden("Only the bureau handling this case can verify it.");
+    }
+    if (!c.flags.includes("CHECK_GENUINE")) throw errors.conflict("NOT_FLAGGED", "This case is not waiting for verification.");
+    const at = await now();
+    const before = (c.verification ?? {}) as { reasons?: string[] };
+    await tx.case.update({
+      where: { id },
+      data: {
+        flags: c.flags.filter((f) => f !== "CHECK_GENUINE"),
+        verification: { status: "VERIFIED", reasons: before.reasons ?? [], by: user.name, at: at.toISOString(), remarks },
+        lastActionAt: at,
+        lastActionText: `Verified: ${remarks}`,
+      },
+    });
+    await resolveAlerts(tx, { dedupeKey: `genuine:${id}` });
+    await logEvent(tx, {
+      type: "VERIFIED",
+      caseId: id,
+      institutionId: c.institutionId,
+      actorId: user.id,
+      bureauId: user.bureau?.id ?? c.bureauId,
+      remarks,
+      payload: { reasons: before.reasons ?? [] },
+      at,
+    });
+    return { id, verified: true };
   }, TX_OPTIONS);
 }
 

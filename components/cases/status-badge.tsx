@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeftRight, CheckCircle2, CircleDot, Clock, Eye, Link2, Repeat, ShieldAlert, Unplug } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Scale, SearchCheck, CheckCircle2, CircleDot, Clock, Eye, Link2, Repeat, ShieldAlert, Unplug } from "lucide-react";
 import { flagLabel, statusBucket, statusLabel, type CaseFlag, type CaseStatus } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +31,8 @@ const flagStyle: Record<CaseFlag, { cls: string; icon: typeof Clock }> = {
   ORPHAN: { cls: "bg-danger-bg text-danger", icon: Unplug },
   PING_PONG: { cls: "bg-transferred-bg text-transferred", icon: Repeat },
   DOUBTFUL_CLOSURE: { cls: "bg-pending-bg text-pending", icon: AlertTriangle },
+  CONTRADICTION: { cls: "bg-danger-bg text-danger", icon: Scale },
+  CHECK_GENUINE: { cls: "bg-pending-bg text-pending", icon: SearchCheck },
 };
 
 export function FlagBadge({ flag }: { flag: string }) {

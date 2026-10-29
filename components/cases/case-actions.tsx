@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Select, Textarea } from "@/components/ui/fields";
 import { FieldError, Label } from "@/components/ui/input";
 import { api, ApiClientError } from "@/lib/api-client";
-import { actionLabel, type CaseAction } from "@/lib/schemas";
+import { actionLabel, outcomeTypeLabel, outcomeTypes, type CaseAction } from "@/lib/schemas";
 
 type Kind = "record" | "assign" | "transfer" | "accept" | "dispose" | "reopen";
 
@@ -76,6 +76,7 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
   const [recordKind, setRecordKind] = useState<string>(recordKinds[0] ?? "NOTE");
   const [text, setText] = useState("");
   const [choice, setChoice] = useState("");
+  const [outcomeType, setOutcomeType] = useState<string>("");
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [conflictReason, setConflictReason] = useState("");
   const [held, setHeld] = useState<string | null>(null);
@@ -86,7 +87,7 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
     assign: () => ({ path: "assign", json: { assigneeId: choice, remarks: text || undefined } }),
     transfer: () => ({ path: "transfer", json: { toBureauId: choice, reason: text, ...confirm } }),
     accept: () => ({ path: "accept", json: { remarks: text || undefined } }),
-    dispose: () => ({ path: "dispose", json: { outcome: text, ...confirm } }),
+    dispose: () => ({ path: "dispose", json: { outcome: text, outcomeType, ...confirm } }),
     reopen: () => ({ path: "reopen", json: { reason: text } }),
   };
 
@@ -243,6 +244,16 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
             <FieldError>{fields.assigneeId}</FieldError>
           </div>
         )}
+        {kind === "dispose" && (
+          <div>
+            <Label htmlFor="outcomeType">Result</Label>
+            <Select id="outcomeType" value={outcomeType} onChange={(e) => setOutcomeType(e.target.value)} required>
+              <option value="">Choose…</option>
+              {outcomeTypes.map((t) => <option key={t} value={t}>{outcomeTypeLabel[t]}</option>)}
+            </Select>
+            <p className="mt-1 text-xs text-muted">If a linked case in another bureau was closed with the opposite result, both cases are flagged.</p>
+          </div>
+        )}
         {kind === "transfer" && (
           <div>
             <Label htmlFor="toBureau">Send to</Label>
@@ -274,7 +285,7 @@ function ActionDialog({ kind, onClose, caseId, caseNo, bureauId, bureauName, reg
           <Button
             type="submit"
             variant={kind === "dispose" ? "danger" : "primary"}
-            disabled={run.isPending || (needsChoice && !choice)}
+            disabled={run.isPending || (needsChoice && !choice) || (kind === "dispose" && !outcomeType)}
           >
             {run.isPending ? "Saving…" : conflict?.needsAck ? "Send for acknowledgement" : conflict ? `${c.submit} anyway` : c.submit}
           </Button>

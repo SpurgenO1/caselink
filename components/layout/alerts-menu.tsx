@@ -13,6 +13,8 @@ import {
   Layers,
   Mail,
   Repeat,
+  Scale,
+  SearchCheck,
   ShieldAlert,
   Unplug,
   X,
@@ -46,6 +48,8 @@ export const ALERT_META: Record<AlertType, { label: string; icon: LucideIcon }> 
   BRIDGE: { label: "Systemic issue", icon: Layers },
   ACK_REQUEST: { label: "Acknowledgement", icon: Clock },
   COORDINATION_NOTE: { label: "Coordination note", icon: Mail },
+  CONTRADICTION: { label: "Contradictory outcomes", icon: Scale },
+  GENUINENESS: { label: "Needs verification", icon: SearchCheck },
 };
 
 const levelStyle = {

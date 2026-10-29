@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { useMe } from "@/components/layout/use-me";
 import { useLookups } from "@/components/hooks/use-lookups";
 import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
+import { PriorityBadge, type PriorityInfo } from "@/components/cases/priority-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -31,6 +32,7 @@ type Row = {
   officer: { name: string } | null;
   ageDays: number;
   nextAction: NextAction;
+  priority: PriorityInfo;
 };
 type Page = { total: number; page: number; pageSize: number; rows: Row[] };
 
@@ -185,6 +187,18 @@ export function CasesList() {
           options={caseStatuses.map((s) => ({ value: s, label: statusLabel[s] }))} />
         <DateChip label="Received from" value={params.get("from")} onChange={(v) => setParam({ from: v })} />
         <DateChip label="Received to" value={params.get("to")} onChange={(v) => setParam({ to: v })} />
+        <label className="ml-auto inline-flex items-center gap-2 text-xs text-muted">
+          Sort
+          <select
+            value={params.get("sort") ?? "received"}
+            onChange={(e) => setParam({ sort: e.target.value === "received" ? "" : e.target.value })}
+            className="h-8 rounded-full border border-line bg-surface px-3 text-xs text-ink"
+            aria-label="Sort cases"
+          >
+            <option value="received">Newest first</option>
+            <option value="priority">Priority first</option>
+          </select>
+        </label>
         {(active.length > 0 || params.get("q")) && (
           <button
             onClick={() => router.replace(params.get("view") ? `${pathname}?view=${params.get("view")}` : pathname)}
@@ -245,6 +259,7 @@ export function CasesList() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         <StatusBadge status={r.status} />
+                        {r.priority && r.priority.level !== "Normal" && <PriorityBadge priority={r.priority} />}
                         {r.flags.map((f) => <FlagBadge key={f} flag={f} />)}
                       </div>
                     </td>
@@ -311,7 +326,7 @@ function FilterChip({
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className={cn(chip, "max-w-60 appearance-none truncate pr-7", selected ? "border-accent bg-accent-soft font-medium text-accent" : "border-line bg-surface text-ink")}
+        className={cn(chip, "max-w-48 appearance-none truncate pr-7", selected ? "border-accent bg-accent-soft font-medium text-accent" : "border-line bg-surface text-ink")}
       >
         <option value="">{label}: any</option>
         {options.map((o) => (

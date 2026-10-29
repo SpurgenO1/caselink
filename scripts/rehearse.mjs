@@ -92,7 +92,7 @@ const steps = [
     const warn = await call(PGRC, "POST", `/cases/${s.newCase.id}/dispose`, { outcome: "Faculty appointed; student informed." });
     check(warn.status === 409 && warn.error.code === "ACTION_CONFLICT" && warn.error.needsAck, "no coordination warning");
     const held = await data(PGRC, "POST", `/cases/${s.newCase.id}/dispose`, {
-      outcome: "Faculty appointed; student informed.", confirmConflict: true, conflictReason: "Student grievance resolved; RB inquiry continues.",
+      outcome: "Faculty appointed; student informed.", outcomeType: "UPHELD", confirmConflict: true, conflictReason: "Student grievance resolved; RB inquiry continues.",
     });
     check(held.held, "disposal was not held");
     s.ackId = held.ackRequestId;

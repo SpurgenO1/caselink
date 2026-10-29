@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Role } from "./enums";
-import { DetectionSettings, FingerprintSettings, MatchingSettings } from "./settings";
+import { DetectionSettings, FingerprintSettings, GenuinenessSettings, MatchingSettings, PrioritySettings } from "./settings";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-10-29");
 const optional = <T extends z.ZodTypeAny>(schema: T) =>
@@ -33,6 +33,8 @@ export const SaveSettingsInput = z.object({
   matching: MatchingSettings.optional(),
   detection: DetectionSettings.optional(),
   fingerprint: FingerprintSettings.optional(),
+  priority: PrioritySettings.optional(),
+  genuineness: GenuinenessSettings.optional(),
 });
 
 export const CreateUserInput = z.object({

@@ -6,6 +6,8 @@ import {
   CheckCircle2,
   Clock,
   Layers,
+  Scale,
+  SearchCheck,
   ShieldCheck,
   ShieldX,
   Users,
@@ -67,6 +69,9 @@ const EVENT: Record<string, { label: string; icon: LucideIcon }> = {
   CLOSURE_DOUBTFUL: { label: "Closure marked doubtful", icon: AlertTriangle },
   BRIDGE_SUGGESTED: { label: "Systemic case suggested", icon: Layers },
   ALERT_RAISED: { label: "Alert raised", icon: Bell },
+  CONTRADICTION_FOUND: { label: "Opposite outcome on a linked case", icon: Scale },
+  VERIFIED: { label: "Complaint verified", icon: SearchCheck },
+  GENUINENESS_FLAGGED: { label: "Marked for verification", icon: SearchCheck },
   ALERT_RESOLVED: { label: "Alert cleared", icon: BellOff },
 };
 

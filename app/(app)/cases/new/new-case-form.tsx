@@ -26,7 +26,7 @@ type Relation = {
   confidence: number;
   reasons: Reason[];
 };
-type Preview = { fingerprint: Fingerprint & { urgent: boolean }; candidates: MatchCandidate[]; relations: Relation[] };
+type Preview = { fingerprint: Fingerprint & { urgent: boolean }; candidates: MatchCandidate[]; relations: Relation[]; genuineness: string[] };
 
 const STEPS = ["Institution", "Complaint details", "Review and save"];
 
@@ -335,6 +335,15 @@ export function NewCaseForm() {
           {step === 2 && (
             <>
               {picked && (preview.isLoading || preview.isFetching) && !preview.data && <p className="text-sm text-muted">Checking for related cases…</p>}
+              {step === 2 && preview.data && preview.data.genuineness.length > 0 && (
+                <section className="rounded-card border border-pending/30 bg-pending-bg p-4 text-sm" aria-label="Needs verification">
+                  <p className="font-semibold text-pending">This complaint will be marked “Needs verification”</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {preview.data.genuineness.map((r) => <li key={r}>{r}</li>)}
+                  </ul>
+                  <p className="mt-1 text-xs text-muted">You can still save it. An officer clears the flag after checking with the complainant.</p>
+                </section>
+              )}
               {relations.length > 0 && (
                 <section className="rounded-card border border-overlap/30 bg-overlap-bg p-4" aria-label="Related cases">
                   <p className="flex items-center gap-2 font-semibold text-overlap">

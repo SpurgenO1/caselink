@@ -96,6 +96,20 @@ const INSTITUTIONS: Inst[] = [
   { key: "kurukshetra", name: "Kurukshetra Plains Institute of Technology", district: "Karnal", state: "Haryana", pincode: "132001", region: "NRO", domain: "kpit-karnal.edu.example", phone: "0184-2267300" },
 ];
 
+/** How quickly each institution answers notices, for the responsiveness index. */
+const REPLY_PROFILE: Record<string, "fast" | "slow" | "never"> = {
+  coro: "fast", nilgiri: "fast", malabar: "fast", narmada: "fast", doaba: "fast", tunga: "fast",
+  kav1: "slow", kav2: "slow", kav3: "slow", kav4: "slow", konkan: "slow", aravalli: "slow",
+  ganga: "never", malwa: "never", deccan: "never", shivalik: "never",
+};
+
+/** Result type for the seeded outcome texts (the contradiction check compares these). */
+function outcomeTypeOf(outcome: string) {
+  if (/not substantiated|explanation accepted|found satisfactory/i.test(outcome)) return "NOT_SUBSTANTIATED";
+  if (/granted/i.test(outcome)) return "OTHER";
+  return "UPHELD";
+}
+
 // ---------- SLA rules (demo defaults) ----------
 
 const SLA: Record<BureauCode, { dueDays: number; warnBeforeDays: number }> = {
@@ -259,6 +273,15 @@ function plantedCases(): CaseSpec[] {
       source: "Letter", daysAgo: 12, status: "TRANSFERRED", officer: "ab1",
       fp: { issueType: "fee refund", year: 2026, course: "Diploma", remedy: "refund" },
       transfers: [{ from: "AB", to: "PGRC", daysAgo: 4, reason: "Individual refund grievances belong with PGRC." }],
+    },
+
+    // Safety complaint: shows High priority (calendar-aware priority) on the demo date.
+    {
+      bureau: "PGRC", inst: "tunga", raw: "Tungabhadra Inst. of Technology, Ballari", category: "Safety",
+      subject: "Ragging in the first-year hostel",
+      description: "First-year B.Tech students in the boys hostel at Tungabhadra Institute of Technology are being ragged by seniors every night since September 2026. The warden has taken no action. Please take strict action.",
+      source: "Online portal", daysAgo: 5, status: "ASSIGNED", officer: "pg2",
+      fp: { issueType: "safety", year: 2026, course: "B.Tech", remedy: "action" },
     },
 
     // Hindi complaint (shown correctly; multilingual matching is roadmap).
@@ -493,6 +516,24 @@ async function main() {
       });
     }
 
+    // Notice-and-reply history before disposal, so the responsiveness index has data:
+    // some institutions answer within days, some take weeks, some never answer.
+    const profile = REPLY_PROFILE[spec.inst];
+    if (profile && spec.status === "DISPOSED" && !spec.transfers && span >= 10) {
+      const noticeAgo = spec.daysAgo - Math.round(span * 0.3);
+      const replyAfter = profile === "fast" ? between(1, 4) : profile === "slow" ? between(9, 15) : null;
+      const extra: EventRow[] = [
+        { ...base, type: "NOTICE_SENT", at: ago(noticeAgo, 12), actorId: userIds[officerKey], bureauId: bureauId[holder], fromStatus: "UNDER_PROCESS", toStatus: "AWAITING_REPLY", remarks: stepText.AWAITING_REPLY },
+      ];
+      if (replyAfter !== null && noticeAgo - replyAfter > spec.disposedDaysAgo!) {
+        extra.push({ ...base, type: "REPLY_RECEIVED", at: ago(noticeAgo - replyAfter, 15), actorId: userIds[officerKey], bureauId: bureauId[holder], fromStatus: "AWAITING_REPLY", toStatus: "UNDER_PROCESS", remarks: "Reply received from the institution." });
+      } else {
+        extra.push({ ...base, type: "REMARK", at: ago(spec.disposedDaysAgo! + 1, 11), actorId: userIds[officerKey], bureauId: bureauId[holder], fromStatus: "AWAITING_REPLY", toStatus: "UNDER_PROCESS", remarks: "No reply from the institution; decided on the record." });
+      }
+      const disposedAt = events.findIndex((e) => e.caseId === id && e.type === "DISPOSED");
+      events.splice(disposedAt, 0, ...extra);
+    }
+
     const caseEvents = events.filter((e) => e.caseId === id);
     const last = caseEvents.at(-1)!;
     caseRows.push({
@@ -504,6 +545,7 @@ async function main() {
       expectedDisposalOn: slaDue, slaDueOn: slaDue,
       disposedOn: spec.disposedDaysAgo !== undefined ? toDateOnly(ago(spec.disposedDaysAgo)) : null,
       outcome: spec.outcome ?? null,
+      outcomeType: spec.outcome ? outcomeTypeOf(spec.outcome) : null,
     });
     fingerprintRows.push({ caseId: id, ...spec.fp });
   }

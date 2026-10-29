@@ -15,7 +15,7 @@ Every demo account signs in with the role cards on the login page. Use **Sign ou
 ## The script
 
 ### 1. Real-time status · *Senior management*
-Dashboard. Point at the six totals (81 total, 27 pending, 29 under process, 24 disposed, 1 transferred, 6 beyond timeline) and say each one opens the filtered list. Point at **Bureau workload**: PGRC carries most open cases.
+Dashboard. Point at the six totals (82 total, 28 pending, 29 under process, 24 disposed, 1 transferred, 6 beyond timeline) and say each one opens the filtered list. Point at **Bureau workload**: PGRC carries most open cases.
 > *Proves: monitor case status in real time.*
 
 ### 2. Single window · *Senior management*
@@ -39,7 +39,7 @@ RB officer → **Overlaps**. The two cases are side by side with **Why we think 
 > *Proves: linking related cases; coordination.*
 
 ### 6. Conflicting action prevented · *PGRC officer*
-Open the new case (PGRC/2026/0046). **Record action → Start review**, then **Dispose**, outcome `Faculty appointed; student informed.` The **Coordination required** dialog explains that RB leads and must acknowledge it first. Give a reason (`Student grievance resolved; RB inquiry continues.`) → **Send for acknowledgement**. The case shows **Disposal held for acknowledgement**.
+Open the case you just saved (PGRC/2026/0047). **Record action → Start review**, then **Dispose**: Result **Complaint upheld**, outcome `Faculty appointed; student informed.` The **Coordination required** dialog explains that RB leads and must acknowledge it first. Give a reason (`Student grievance resolved; RB inquiry continues.`) → **Send for acknowledgement**. The case shows **Disposal held for acknowledgement**.
 > *Proves: preventing conflicting or parallel actions.*
 
 ### 7. Coordination note · *RB officer*
@@ -69,6 +69,16 @@ Institutions → Thamirabarani → **Timeline replay**. Drag the slider back to 
 ### 12. Reports and transparency · *Senior management*
 Reports → **Bureau-wise status** → **Export PDF**. Then **Overlaps** → **CSV**. Scroll down → **Verify audit chain** → **Intact: all N actions verified**.
 > *Proves: reports; tamper-evident audit trail.*
+
+## If there is time: the extras
+
+Show these after step 12, or when a judge asks "what else?".
+
+- **Calendar-aware priority** · *any officer*. Cases → Sort: **Priority first**. The hostel-ragging complaint is **High** ("Safety complaint; due in 2 days"). Hover a badge to see the reasons. Admin → Thresholds → *Academic calendar*: fee refunds rise in admission season, withheld certificates in exam season. Move the clock +30 days to see exam season begin.
+- **Contradiction check** · *RB officer*. After step 7, dispose RB/2026/0018 with Result **Not substantiated**. Both linked cases get **Contradictory outcomes**, the group page shows a red banner and the bell alerts RB. Reopening one clears it.
+- **Responsiveness index** · *any officer*. Institutions → the *Responds to notices* column: Malwa Institute of Pharmacy answered 0 of 4 notices (**Poor**).
+- **Trust network** · *any officer*. Institutions → Kaveri Institute of Engineering → *Trust network*: infrastructure problems are open at three colleges of the same trust.
+- **Genuineness check** · *PGRC officer*. Register a case with a vague text such as `This college is very bad. Please do something about it.` It is saved, but marked **Needs verification** with the reasons; **Mark as verified** clears it with a note.
 
 ## If something goes wrong
 

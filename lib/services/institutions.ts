@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { assertId, errors } from "@/lib/api";
 import { now, toDateOnly } from "@/lib/clock";
 import { matchInstitution } from "@/lib/engines/matching/match";
+import { computeResponsiveness } from "@/lib/engines/coordination/responsiveness";
 import { getSetting } from "@/lib/services/settings";
 import { regionScope, type CurrentUser } from "@/lib/auth";
 
@@ -37,16 +38,24 @@ export async function listInstitutions(user: CurrentUser, q: { q?: string; page:
       },
     }),
   ]);
-  const open = await prisma.case.groupBy({
-    by: ["institutionId"],
-    where: { institutionId: { in: rows.map((r) => r.id) }, status: { not: "DISPOSED" } },
-    _count: true,
-  });
+  const [open, responsiveness] = await Promise.all([
+    prisma.case.groupBy({
+      by: ["institutionId"],
+      where: { institutionId: { in: rows.map((r) => r.id) }, status: { not: "DISPOSED" } },
+      _count: true,
+    }),
+    responsivenessFor(rows.map((r) => r.id)),
+  ]);
   return {
     total,
     page: q.page,
     pageSize: PAGE_SIZE,
-    rows: rows.map((r) => ({ ...r, totalCases: r._count.cases, openCases: open.find((o) => o.institutionId === r.id)?._count ?? 0 })),
+    rows: rows.map((r) => ({
+      ...r,
+      totalCases: r._count.cases,
+      openCases: open.find((o) => o.institutionId === r.id)?._count ?? 0,
+      responsiveness: responsiveness.get(r.id)!,
+    })),
   };
 }
 
@@ -98,6 +107,8 @@ export async function getInstitution(user: CurrentUser, id: string) {
     })),
     groups,
     firstCaseOn: cases.at(-1)?.receivedOn ?? null,
+    responsiveness: (await responsivenessFor([id])).get(id)!,
+    trustNetwork: inst.trust ? await trustNetwork(inst.trust.id, id) : null,
   };
 }
 
@@ -173,4 +184,72 @@ export async function replayInstitution(user: CurrentUser, id: string, isoDate: 
       .sort((a, b) => a.code.localeCompare(b.code))
       .map((b) => ({ ...b, open: rows.filter((r) => r.open && r.bureau.id === b.id).length, disposed: rows.filter((r) => !r.open && r.bureau.id === b.id).length })),
   };
+}
+
+// ---------- responsiveness index ----------
+
+const NOTICE_EVENTS: Prisma.CaseEventWhereInput = {
+  OR: [
+    { type: { in: ["NOTICE_SENT", "REPLY_RECEIVED"] } },
+    { type: "STATUS_CHANGED", OR: [{ toStatus: "AWAITING_REPLY" }, { fromStatus: "AWAITING_REPLY" }] },
+    { type: "REMARK", fromStatus: "AWAITING_REPLY" },
+  ],
+};
+
+/** Responsiveness for several institutions at once (one query). */
+export async function responsivenessFor(institutionIds: string[]) {
+  const [events, detection, at] = await Promise.all([
+    prisma.caseEvent.findMany({
+      where: { institutionId: { in: institutionIds }, caseId: { not: null }, ...NOTICE_EVENTS },
+      select: { institutionId: true, caseId: true, type: true, fromStatus: true, toStatus: true, at: true },
+    }),
+    getSetting("detection"),
+    now(),
+  ]);
+  return new Map(
+    institutionIds.map((id) => [
+      id,
+      computeResponsiveness(
+        events.filter((e) => e.institutionId === id).map((e) => ({ ...e, caseId: e.caseId! })),
+        at,
+        detection.replyDueDays,
+      ),
+    ]),
+  );
+}
+
+// ---------- trust network ----------
+
+/**
+ * Institutions run by the same trust, their open cases by issue, and the issues open at two or
+ * more of them: a sign the problem may sit with the trust, not one college.
+ */
+async function trustNetwork(trustId: string, currentId: string) {
+  const trust = await prisma.trust.findUniqueOrThrow({
+    where: { id: trustId },
+    select: {
+      name: true,
+      institutions: {
+        orderBy: { name: "asc" },
+        select: {
+          id: true, name: true, district: true,
+          cases: { where: { status: { not: "DISPOSED" } }, select: { fingerprint: { select: { issueType: true } } } },
+        },
+      },
+    },
+  });
+  const institutions = trust.institutions.map((i) => {
+    const issues: Record<string, number> = {};
+    for (const c of i.cases) {
+      const issue = c.fingerprint?.issueType ?? "other";
+      issues[issue] = (issues[issue] ?? 0) + 1;
+    }
+    return { id: i.id, name: i.name, district: i.district, current: i.id === currentId, open: i.cases.length, issues };
+  });
+  const allIssues = [...new Set(institutions.flatMap((i) => Object.keys(i.issues)))].filter((x) => x !== "other");
+  const patterns = allIssues
+    .map((issue) => ({ issue, institutions: institutions.filter((i) => i.issues[issue]).map((i) => i.name) }))
+    .filter((p) => p.institutions.length >= 2)
+    .sort((a, b) => b.institutions.length - a.institutions.length);
+  return { name: trust.name, institutions, patterns, openTotal: institutions.reduce((n, i) => n + i.open, 0) };
 }

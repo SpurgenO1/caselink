@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CaseStatus, Category, Source } from "./enums";
+import { CaseStatus, Category, OutcomeType, Source } from "./enums";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date like 2026-10-29");
 const optional = <T extends z.ZodTypeAny>(schema: T) =>
@@ -18,6 +18,7 @@ export const CaseListQuery = z.object({
   view: optional(z.enum(caseViews)),
   /** Dashboard KPI buckets: pending = received + assigned, etc. */
   bucket: optional(z.enum(["pending", "underProcess", "transferred", "disposed"])),
+  sort: z.enum(["received", "priority"]).default("received"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(25),
 });
@@ -102,6 +103,8 @@ export const AcceptInput = z.object({ remarks: optional(remarks) });
 
 export const DisposeInput = z.object({
   outcome: z.string().trim().min(10, "Record the outcome in at least 10 characters").max(2000),
+  /** Drives the contradiction check. Older callers that omit it record "Other". */
+  outcomeType: OutcomeType.default("OTHER"),
   remarks: optional(remarks),
   ...conflictAck,
 });
@@ -117,6 +120,10 @@ export const SuggestionListQuery = z.object({
 });
 
 export const DecideSuggestionInput = z.object({ remarks: optional(remarks) });
+
+export const VerifyCaseInput = z.object({
+  remarks: z.string().trim().min(5, "Say how you verified it").max(2000),
+});
 
 export const ReviewClosureInput = z.object({
   reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(2000),

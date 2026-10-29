@@ -9,13 +9,15 @@ import { CaseTimeline, type CaseEvent } from "@/components/cases/case-timeline";
 import { LifecycleStepper } from "@/components/cases/lifecycle-stepper";
 import { NextActionCard } from "@/components/cases/next-action-card";
 import { FlagBadge, StatusBadge } from "@/components/cases/status-badge";
+import { PriorityBadge, type PriorityInfo } from "@/components/cases/priority-badge";
+import { VerificationBanner, type Verification } from "@/components/cases/verification-banner";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError } from "@/components/ui/input";
 import { useMe } from "@/components/layout/use-me";
 import { api } from "@/lib/api-client";
 import type { NextAction } from "@/lib/engines/sla/next-action";
-import type { CaseAction, CaseStatus, SuggestionType } from "@/lib/schemas";
+import { outcomeTypeLabel, type CaseAction, type CaseStatus, type OutcomeType, type SuggestionType } from "@/lib/schemas";
 import { ConfidenceMeter } from "@/components/overlaps/confidence-meter";
 import { WhyList, type Reason } from "@/components/overlaps/why-list";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
@@ -36,6 +38,7 @@ type Detail = {
   expectedDisposalOn: string | null;
   disposedOn: string | null;
   outcome: string | null;
+  outcomeType: OutcomeType | null;
   lastActionAt: string | null;
   lastActionText: string | null;
   ageDays: number;
@@ -61,6 +64,8 @@ type Detail = {
   nextAction: NextAction;
   allowedActions: CaseAction[];
   pendingAck: { id: string; action: string; createdAt: string } | null;
+  priority: PriorityInfo;
+  verification: Verification;
   institutionMatch: { method: string; confidence: number | null; level: "High" | "Medium" | null; reasons: Reason[] } | null;
   pendingSuggestions: { id: string; type: SuggestionType; confidence: number; other: { id: string; caseNo: string; bureau: { name: string } } | null }[];
 };
@@ -105,6 +110,7 @@ export function CaseDetail({ id }: { id: string }) {
         </p>
       </header>
 
+      <VerificationBanner caseId={c.id} caseNo={c.caseNo} verification={c.verification} canVerify={canWork} />
       {c.pendingSuggestions.length > 0 && <OverlapBanner suggestions={c.pendingSuggestions} />}
       {c.pendingAck && (
         <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border border-pending/30 bg-pending-bg p-4" role="status">
@@ -178,7 +184,7 @@ export function CaseDetail({ id }: { id: string }) {
               <p className="mt-3 whitespace-pre-wrap">{c.description}</p>
               {c.outcome && (
                 <div className="mt-4 rounded-lg bg-disposed-bg p-3 text-sm text-disposed">
-                  <span className="font-semibold">Outcome:</span> {c.outcome}
+                  <span className="font-semibold">Outcome{c.outcomeType ? ` (${outcomeTypeLabel[c.outcomeType].toLowerCase()})` : ""}:</span> {c.outcome}
                 </div>
               )}
             </CardBody>
@@ -187,6 +193,24 @@ export function CaseDetail({ id }: { id: string }) {
 
         <aside className="space-y-6">
           <NextActionCard next={c.nextAction} />
+
+          {c.priority && (
+            <Card>
+              <CardHeader className="flex items-center justify-between">
+                <CardTitle>Priority</CardTitle>
+                <PriorityBadge priority={c.priority} />
+              </CardHeader>
+              <CardBody>
+                {c.priority.reasons.length ? (
+                  <ul className="list-disc space-y-1 pl-5 text-sm">
+                    {c.priority.reasons.map((r) => <li key={r}>{r}</li>)}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted">Nothing makes this case more urgent than usual.</p>
+                )}
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader><CardTitle>Details</CardTitle></CardHeader>
@@ -200,6 +224,12 @@ export function CaseDetail({ id }: { id: string }) {
                 <dt className="text-muted">SLA date</dt><dd>{c.slaDueOn ? formatDate(c.slaDueOn) : "Not set"}</dd>
                 <dt className="text-muted">Expected disposal</dt><dd>{c.expectedDisposalOn ? formatDate(c.expectedDisposalOn) : "Not set"}</dd>
                 {c.disposedOn && (<><dt className="text-muted">Disposed</dt><dd>{formatDate(c.disposedOn)}</dd></>)}
+                {c.verification?.status === "VERIFIED" && (
+                  <>
+                    <dt className="text-muted">Verified</dt>
+                    <dd>{c.verification.by}{c.verification.remarks && <span className="block text-xs text-muted">{c.verification.remarks}</span>}</dd>
+                  </>
+                )}
                 <dt className="text-muted">Last action</dt>
                 <dd>{c.lastActionText}{c.lastActionAt && <span className="block text-xs text-muted">{formatDateTime(c.lastActionAt)}</span>}</dd>
               </dl>
