@@ -26,6 +26,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { ErrorState, Skeleton, SkeletonLines } from "@/components/ui/states";
 
 type Summary = {
   kpis: { total: number; pending: number; underProcess: number; transferred: number; disposed: number; beyondTimeline: number };
@@ -54,10 +55,10 @@ export function DashboardView() {
   const a = summary.data?.attention;
   const scope = me?.user.role === "REGIONAL_OFFICER" ? me.user.region?.name : "All bureaus";
 
-  const attention: { label: string; value: number | undefined; href: string; icon: LucideIcon; empty: string }[] = [
-    { label: "decisions waiting for you", value: a?.decisions, href: "/overlaps", icon: GitMerge, empty: "No overlaps or suggestions waiting" },
-    { label: "final actions waiting for your acknowledgement", value: a?.acks, href: "/coordination", icon: Clock, empty: "No acknowledgement requests" },
-    { label: "deadline, transfer and ping-pong alerts", value: a?.deadline, href: "/cases?view=beyond-sla", icon: AlertTriangle, empty: "No deadline alerts for you" },
+  const attention: { label: string; one: string; value: number | undefined; href: string; icon: LucideIcon; empty: string }[] = [
+    { label: "decisions waiting for you", one: "decision waiting for you", value: a?.decisions, href: "/overlaps", icon: GitMerge, empty: "No overlaps or suggestions waiting" },
+    { label: "final actions waiting for your acknowledgement", one: "final action waiting for your acknowledgement", value: a?.acks, href: "/coordination", icon: Clock, empty: "No acknowledgement requests" },
+    { label: "deadline, transfer and ping-pong alerts", one: "deadline, transfer or ping-pong alert", value: a?.deadline, href: "/cases?view=beyond-sla", icon: AlertTriangle, empty: "No deadline alerts for you" },
   ];
 
   return (
@@ -78,6 +79,9 @@ export function DashboardView() {
           {attention.map((x) => {
             const Icon = x.icon;
             const busy = (x.value ?? 0) > 0;
+            if (x.value === undefined) {
+              return <Skeleton key={x.label} className="h-[58px] rounded-card" />;
+            }
             return (
               <Link
                 key={x.label}
@@ -90,7 +94,7 @@ export function DashboardView() {
                 <Icon className={cn("size-5 shrink-0", busy ? "text-overlap" : "text-muted")} aria-hidden />
                 {busy ? (
                   <p className="text-sm">
-                    <span className="text-xl font-semibold tabular-nums">{x.value}</span> {x.label}
+                    <span className="text-xl font-semibold tabular-nums">{x.value}</span> {x.value === 1 ? x.one : x.label}
                   </p>
                 ) : (
                   <p className="flex items-center gap-1.5 text-sm text-muted">
@@ -112,16 +116,21 @@ export function DashboardView() {
         <KpiCard label="Beyond timeline" value={k?.beyondTimeline} href="/cases?view=beyond-sla" icon={ShieldAlert} tone="danger" hint="Open past the SLA date" />
       </section>
 
+      {summary.error && <ErrorState className="mb-6" message="The dashboard totals could not be loaded." onRetry={() => summary.refetch()} />}
       {summary.data?.highlight && <HighlightedOverlap h={summary.data.highlight} />}
 
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Open cases by age</CardTitle></CardHeader>
-          <CardBody>{ageing.data ? <AgeingChart buckets={ageing.data.buckets} /> : <p className="text-muted">Loading…</p>}</CardBody>
+          <CardBody>
+            {ageing.error ? <ErrorState onRetry={() => ageing.refetch()} /> : ageing.data ? <AgeingChart buckets={ageing.data.buckets} /> : <Skeleton className="h-56 w-full" />}
+          </CardBody>
         </Card>
         <Card>
           <CardHeader><CardTitle>Bureau workload</CardTitle></CardHeader>
-          <CardBody>{workload.data ? <WorkloadChart rows={workload.data} /> : <p className="text-muted">Loading…</p>}</CardBody>
+          <CardBody>
+            {workload.error ? <ErrorState onRetry={() => workload.refetch()} /> : workload.data ? <WorkloadChart rows={workload.data} /> : <Skeleton className="h-48 w-full" />}
+          </CardBody>
         </Card>
       </div>
 
@@ -141,6 +150,7 @@ export function DashboardView() {
             </li>
           ))}
           {summary.data && !summary.data.topInstitutions.length && <li className="px-6 py-4 text-sm text-muted">No open cases.</li>}
+          {!summary.data && !summary.error && <li className="px-6 py-4"><SkeletonLines lines={4} /></li>}
         </ul>
       </Card>
     </>

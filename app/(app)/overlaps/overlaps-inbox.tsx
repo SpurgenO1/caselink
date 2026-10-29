@@ -17,6 +17,7 @@ import { FieldError, Label } from "@/components/ui/input";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { CaseStatus, SuggestionType } from "@/lib/schemas";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { ErrorState, SkeletonLines } from "@/components/ui/states";
 
 type CaseSide = {
   id: string;
@@ -72,7 +73,7 @@ const STATUS_TABS = [
 export function OverlapsInbox() {
   const [status, setStatus] = useState<(typeof STATUS_TABS)[number]["value"]>("PENDING");
   const [type, setType] = useState<SuggestionType | "">("");
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["suggestions", status, type],
     queryFn: () => api<Inbox>(`/suggestions?status=${status}${type ? `&type=${type}` : ""}`),
     refetchInterval: 30_000,
@@ -123,9 +124,13 @@ export function OverlapsInbox() {
       </div>
 
       {error ? (
-        <p className="text-danger">{error.message}</p>
+        <ErrorState message={error.message} onRetry={() => refetch()} />
       ) : isLoading ? (
-        <p className="text-muted">Loading…</p>
+        <div className="space-y-4">
+          {[0, 1].map((i) => (
+            <Card key={i} className="p-5"><SkeletonLines lines={5} /></Card>
+          ))}
+        </div>
       ) : !data?.rows.length ? (
         <Card>
           <EmptyState icon={GitMerge} title={status === "PENDING" ? "No overlaps right now" : "Nothing here yet"}>

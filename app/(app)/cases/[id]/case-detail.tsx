@@ -19,6 +19,7 @@ import type { CaseAction, CaseStatus, SuggestionType } from "@/lib/schemas";
 import { ConfidenceMeter } from "@/components/overlaps/confidence-meter";
 import { WhyList, type Reason } from "@/components/overlaps/why-list";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
+import { ErrorState, PageSkeleton, SkeletonLines } from "@/components/ui/states";
 
 type Detail = {
   id: string;
@@ -68,11 +69,11 @@ const TABS = ["Timeline", "Documents", "Fingerprint", "Transfers"] as const;
 
 export function CaseDetail({ id }: { id: string }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Timeline");
-  const { data: c, error, isLoading } = useQuery({ queryKey: ["case", id], queryFn: () => api<Detail>(`/cases/${id}`) });
+  const { data: c, error, isLoading, refetch } = useQuery({ queryKey: ["case", id], queryFn: () => api<Detail>(`/cases/${id}`) });
   const events = useQuery({ queryKey: ["case-events", id], queryFn: () => api<CaseEvent[]>(`/cases/${id}/events`) });
 
-  if (isLoading) return <p className="text-muted">Loading case…</p>;
-  if (error || !c) return <p className="text-danger">{error?.message ?? "Case not found."}</p>;
+  if (isLoading) return <PageSkeleton />;
+  if (error || !c) return <ErrorState message={error?.message ?? "Case not found."} onRetry={() => refetch()} />;
 
   const canWork = c.allowedActions.includes("NOTE");
 
@@ -163,7 +164,7 @@ export function CaseDetail({ id }: { id: string }) {
             </div>
             <CardBody className="py-6">
               {tab === "Timeline" &&
-                (events.data ? <CaseTimeline events={events.data} /> : <p className="text-muted">Loading history…</p>)}
+                (events.error ? <ErrorState onRetry={() => events.refetch()} /> : events.data ? <CaseTimeline events={events.data} /> : <SkeletonLines lines={6} />)}
               {tab === "Documents" && <Documents c={c} canUpload={canWork} />}
               {tab === "Fingerprint" && <Fingerprint c={c} />}
               {tab === "Transfers" && <Transfers c={c} />}
@@ -219,7 +220,7 @@ export function CaseDetail({ id }: { id: string }) {
                     <WhyList reasons={c.institutionMatch.reasons} title={null} />
                   </>
                 ) : (
-                  <p className="text-muted">Chosen directly; no fuzzy match was needed.</p>
+                  <p className="text-muted">Linked to the institution record when the case was registered.</p>
                 )}
               </CardBody>
             </Card>

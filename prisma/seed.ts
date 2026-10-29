@@ -400,7 +400,7 @@ async function main() {
         permanentId: `1-${(9004417301 + i * 7919).toString()}`,
         name: inst.name,
         normalizedName: normalizeName(inst.name, matching),
-        address: `Main Road, ${inst.district}`,
+        address: `${12 + i * 3}, ${["College Road", "Station Road", "Gandhi Nagar", "Ring Road", "Industrial Estate"][i % 5]}`,
         district: inst.district, state: inst.state, pincode: inst.pincode,
         regionId: regionId[inst.region], emailDomain: inst.domain, phone: inst.phone,
         trustId: inst.trust ? trust.id : null,

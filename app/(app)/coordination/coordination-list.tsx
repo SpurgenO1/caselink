@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { api } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/utils";
+import { ErrorState, SkeletonLines } from "@/components/ui/states";
 
 type Group = {
   id: string;
@@ -22,7 +23,7 @@ type Group = {
 };
 
 export function CoordinationList() {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["groups"],
     queryFn: () => api<Group[]>("/groups"),
     refetchInterval: 30_000,
@@ -35,9 +36,9 @@ export function CoordinationList() {
         description="Linked cases about one institution. One bureau leads; the others observe and coordinate before final actions."
       />
       {error ? (
-        <p className="text-danger">{error.message}</p>
+        <ErrorState message={error.message} onRetry={() => refetch()} />
       ) : isLoading ? (
-        <p className="text-muted">Loading…</p>
+        <Card className="p-5"><SkeletonLines lines={4} /></Card>
       ) : !data?.length ? (
         <Card>
           <EmptyState icon={Users} title="No linked cases yet">
