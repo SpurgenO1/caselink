@@ -17,7 +17,9 @@ import { getSetting } from "@/lib/services/settings";
 import {
   actionLabel,
   caseActions,
+  caseStatuses,
   finalActions,
+  statusBucket,
   nextStatus,
   statusLabel,
   type CaseAction,
@@ -75,6 +77,7 @@ export async function listCases(user: CurrentUser, q: CaseListQuery) {
   if (q.region) and.push({ institution: { regionId: q.region } });
   if (q.category) and.push({ category: q.category });
   if (q.status) and.push({ status: q.status });
+  if (q.bucket) and.push({ status: { in: caseStatuses.filter((st) => statusBucket[st] === q.bucket) } });
   if (q.from) and.push({ receivedOn: { gte: new Date(q.from) } });
   if (q.to) and.push({ receivedOn: { lte: new Date(q.to) } });
   if (q.view === "my-bureau" && user.bureau) and.push({ bureauId: user.bureau.id });

@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, FolderOpen, Plus, Search, X } from "lucide-react";
+import { Building2, ChevronLeft, ChevronRight, FolderOpen, Plus, Search, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
 import { useMe } from "@/components/layout/use-me";
 import { useLookups } from "@/components/hooks/use-lookups";
@@ -40,6 +40,13 @@ const VIEWS = [
   { value: "linked", label: "Linked" },
 ];
 
+const BUCKET_LABEL: Record<string, string> = {
+  pending: "Pending (received or assigned)",
+  underProcess: "Under process (incl. awaiting reply, reopened)",
+  transferred: "Transferred, not yet accepted",
+  disposed: "Disposed",
+};
+
 const toneText = { normal: "text-ink", warning: "text-pending", danger: "text-danger", done: "text-muted" };
 
 export function CasesList() {
@@ -69,8 +76,18 @@ export function CasesList() {
     placeholderData: keepPreviousData,
   });
 
+  const searched = params.get("q")?.trim() ?? "";
+  const institutions = useQuery({
+    queryKey: ["institutions", "search", searched],
+    queryFn: () => api<{ rows: { id: string; name: string; permanentId: string; district: string | null; openCases: number; totalCases: number }[] }>(
+      `/institutions?q=${encodeURIComponent(searched)}`,
+    ),
+    enabled: searched.length >= 3,
+  });
+
   const canRegister = me && me.user.role !== "ADMIN";
-  const active = ["bureau", "region", "category", "status", "from", "to"].filter((k) => params.get(k));
+  const active = ["bureau", "region", "category", "status", "from", "to", "bucket"].filter((k) => params.get(k));
+  const bucket = params.get("bucket");
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
@@ -124,7 +141,39 @@ export function CasesList() {
         />
       </form>
 
+      {institutions.data && institutions.data.rows.length > 0 && (
+        <section className="mb-4 rounded-card border border-line bg-surface p-3" aria-label="Matching institutions">
+          <p className="mb-2 text-xs font-medium tracking-wide text-muted uppercase">Institutions matching “{searched}”</p>
+          <ul className="flex flex-wrap gap-2">
+            {institutions.data.rows.slice(0, 4).map((i) => (
+              <li key={i.id}>
+                <Link
+                  href={`/institutions/${i.id}`}
+                  className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm hover:border-accent"
+                >
+                  <Building2 className="size-4 text-accent" aria-hidden />
+                  <span>
+                    <span className="font-medium">{i.name}</span>
+                    <span className="block text-xs text-muted">
+                      {i.permanentId} · {i.openCases} open of {i.totalCases} · Open Institution 360
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        {bucket && (
+          <span className="inline-flex h-8 items-center gap-2 rounded-full border border-accent bg-accent-soft px-3 text-xs font-medium text-accent">
+            {BUCKET_LABEL[bucket] ?? bucket}
+            <button onClick={() => setParam({ bucket: "" })} aria-label="Clear status group">
+              <X className="size-3" aria-hidden />
+            </button>
+          </span>
+        )}
         <FilterChip label="Bureau" value={params.get("bureau")} onChange={(v) => setParam({ bureau: v })}
           options={lookups?.bureaus.map((b) => ({ value: b.id, label: b.name })) ?? []} />
         <FilterChip label="Region" value={params.get("region")} onChange={(v) => setParam({ region: v })}

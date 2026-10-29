@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CalendarClock, CheckCircle2, Lock, Play, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/app-shell";
+import { AuditVerify } from "@/components/admin/audit-verify";
+import { KeywordsForm, ThresholdsForm } from "@/components/admin/settings-forms";
+import { UsersTable } from "@/components/admin/users-table";
 import { useMe } from "@/components/layout/use-me";
 import { useLookups } from "@/components/hooks/use-lookups";
 import { Button } from "@/components/ui/button";
@@ -15,7 +18,7 @@ import { api } from "@/lib/api-client";
 import { categories, type EscalationStep } from "@/lib/schemas";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 
-const TABS = ["Demo clock", "SLA rules"] as const;
+const TABS = ["Demo clock", "SLA rules", "Thresholds", "Keywords", "Users", "Audit"] as const;
 
 export function AdminPanel() {
   const { data: me } = useMe();
@@ -34,8 +37,8 @@ export function AdminPanel() {
 
   return (
     <>
-      <PageHeader title="Admin" description="Demo clock and SLA rules. Thresholds, keywords, users and audit verify follow in the next phase." />
-      <div className="mb-6 flex gap-1 border-b border-line" role="tablist">
+      <PageHeader title="Admin" description="Every rule CaseLink uses lives here, not in code. Every change is recorded in the audit log." />
+      <div className="mb-6 flex flex-wrap gap-1 border-b border-line" role="tablist">
         {TABS.map((t) => (
           <button
             key={t}
@@ -48,7 +51,12 @@ export function AdminPanel() {
           </button>
         ))}
       </div>
-      {tab === "Demo clock" ? <DemoClock /> : <SlaRules />}
+      {tab === "Demo clock" && <DemoClock />}
+      {tab === "SLA rules" && <SlaRules />}
+      {tab === "Thresholds" && <ThresholdsForm />}
+      {tab === "Keywords" && <KeywordsForm />}
+      {tab === "Users" && <UsersTable />}
+      {tab === "Audit" && <AuditVerify />}
     </>
   );
 }
