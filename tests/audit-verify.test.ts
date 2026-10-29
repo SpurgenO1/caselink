@@ -52,7 +52,7 @@ describe("audit verify", () => {
   });
 
   it("catches an event rewritten with a fresh hash that no longer links", async () => {
-    const forged = { ...rows[3], remarks: "Forged" };
+    const forged: Record<string, unknown> = { ...rows[3], remarks: "Forged" };
     forged.hash = eventHash(GENESIS_HASH, forged as never);
     forged.prevHash = GENESIS_HASH;
     rows[3] = forged;

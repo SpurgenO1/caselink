@@ -24,8 +24,8 @@ const tit = {
   email_domain: "tit.edu.in",
   phone: "0462-2551234",
   region_code: "SRO",
-  alias_sim: null,
-  alias: null,
+  alias_sim: null as number | null,
+  alias: null as string | null,
 };
 const row = (over: Partial<typeof tit> & { name_sim: number }) => ({ ...tit, ...over });
 
