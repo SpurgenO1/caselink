@@ -1,4 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import "./fonts";
 import { formatDateTime } from "@/lib/utils";
 
 // Printable coordination note. The built-in PDF fonts have no ₹ glyph, so it is written as "Rs.".
