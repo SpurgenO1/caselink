@@ -1,4 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import "./fonts";
 import type { Report } from "@/lib/services/reports";
 import { formatDateTime } from "@/lib/utils";
 
