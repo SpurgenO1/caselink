@@ -16,6 +16,11 @@ const devanagari = Noto_Sans_Devanagari({
 export const metadata: Metadata = {
   title: { default: "CaseLink", template: "%s · CaseLink" },
   description: "One window for complaints and cases across AICTE bureaus.",
+  openGraph: {
+    title: "CaseLink",
+    description: "Every complaint about an institution, from every bureau, in one file. Smart India Hackathon prototype.",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -13,7 +13,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api-client";
 import { statusLabel, type CaseStatus } from "@/lib/schemas";
 import { cn, formatDate, formatDateTime, isoDateIST } from "@/lib/utils";
-import { ErrorState, PageSkeleton, SkeletonLines } from "@/components/ui/states";
+import { ErrorState, retryUnlessMissing, PageSkeleton, SkeletonLines } from "@/components/ui/states";
 
 type Bureau = { id: string; code: string; name: string };
 type Institution = {
@@ -71,7 +71,7 @@ export function InstitutionView({ id }: { id: string }) {
   const timeline = useQuery({ queryKey: ["institution", id, "timeline"], queryFn: () => api<TimelineEvent[]>(`/institutions/${id}/timeline`) });
 
   if (inst.isLoading) return <PageSkeleton />;
-  if (inst.error || !inst.data) return <ErrorState message={inst.error?.message ?? "Institution not found."} onRetry={() => inst.refetch()} />;
+  if (inst.error || !inst.data) return <ErrorState message={inst.error?.message ?? "Institution not found."} onRetry={retryUnlessMissing(inst.error, inst.refetch)} />;
   const i = inst.data;
   const codes = i.bureaus.map((b) => b.code);
   const color = (code: string) => bureauColor(code, codes);

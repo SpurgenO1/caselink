@@ -14,7 +14,7 @@ import { FieldError, Label } from "@/components/ui/input";
 import { api, ApiClientError } from "@/lib/api-client";
 import type { CaseStatus } from "@/lib/schemas";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { ErrorState, PageSkeleton } from "@/components/ui/states";
+import { ErrorState, retryUnlessMissing, PageSkeleton } from "@/components/ui/states";
 
 type Bureau = { id: string; code: string; name: string };
 type Group = {
@@ -69,7 +69,7 @@ export function GroupView({ id }: { id: string }) {
   };
 
   if (isLoading) return <PageSkeleton />;
-  if (error || !g) return <ErrorState message={error?.message ?? "Group not found."} onRetry={() => refetch()} />;
+  if (error || !g) return <ErrorState message={error?.message ?? "Group not found."} onRetry={retryUnlessMissing(error, refetch)} />;
 
   const pending = g.ackRequests.filter((a) => a.status === "PENDING");
   const decided = g.ackRequests.filter((a) => a.status !== "PENDING");

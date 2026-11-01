@@ -36,6 +36,11 @@ export function PageSkeleton() {
   );
 }
 
+/** Retrying a record that does not exist cannot help, so those errors get no button. */
+export function retryUnlessMissing(error: unknown, retry: () => void) {
+  return (error as { status?: number } | null)?.status === 404 ? undefined : retry;
+}
+
 /** What went wrong, in plain words, with a way to try again. */
 export function ErrorState({ message, onRetry, className }: { message?: string; onRetry?: () => void; className?: string }) {
   return (
