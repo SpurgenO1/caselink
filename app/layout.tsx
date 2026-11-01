@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Inter, Noto_Sans_Devanagari } from "next/font/google";
+import { Clarity } from "@/components/analytics/clarity";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body className={`${inter.variable} ${plexMono.variable} ${devanagari.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
+        <Clarity />
       </body>
     </html>
   );

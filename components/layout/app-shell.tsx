@@ -2,10 +2,12 @@
 
 import { Sidebar } from "./sidebar";
 import { TopBar } from "./top-bar";
+import { useClarityRole } from "@/components/analytics/clarity";
 import { useMe } from "./use-me";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { data: me } = useMe();
+  useClarityRole(me?.user.role);
   return (
     <div className="flex min-h-screen">
       <Sidebar me={me} />
