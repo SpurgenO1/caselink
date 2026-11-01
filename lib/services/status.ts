@@ -20,6 +20,8 @@ export async function getStatus() {
       clock: { now: (await now()).toISOString(), offsetDays: await offsetDays() },
       lastSlaRunAt: await getSetting("last_sla_run_at"),
       counts: { institutions, cases, events, suggestions, alerts, users },
+      // Yes/no only, so the team can tell whether visit alerts are switched on.
+      visitAlerts: { push: Boolean(process.env.NOTIFY_URL), email: Boolean(process.env.NOTIFY_EMAIL) },
     };
   } catch (err) {
     console.error(err);
