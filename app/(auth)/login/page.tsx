@@ -83,7 +83,7 @@ export default function LoginPage() {
                 <LoginForm />
               </Suspense>
             </div>
-            <p className="mt-6 text-center text-xs text-muted">All officers, institutions and complaints here are fictional. Every action is recorded in the audit trail.</p>
+            <p className="mt-6 text-center text-xs text-muted">All officers, institutions and complaints here are fictional. Every action is recorded in the audit trail, and Microsoft Clarity records how the demo is used so we can improve it.</p>
           </div>
         </section>
       </main>
