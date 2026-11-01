@@ -22,7 +22,7 @@ import { outcomeTypeLabel, type CaseAction, type CaseStatus, type OutcomeType, t
 import { ConfidenceMeter } from "@/components/overlaps/confidence-meter";
 import { WhyList, type Reason } from "@/components/overlaps/why-list";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
-import { ErrorState, PageSkeleton, SkeletonLines } from "@/components/ui/states";
+import { ErrorState, retryUnlessMissing, PageSkeleton, SkeletonLines } from "@/components/ui/states";
 
 type Detail = {
   id: string;
@@ -79,7 +79,7 @@ export function CaseDetail({ id }: { id: string }) {
   const events = useQuery({ queryKey: ["case-events", id], queryFn: () => api<CaseEvent[]>(`/cases/${id}/events`) });
 
   if (isLoading) return <PageSkeleton />;
-  if (error || !c) return <ErrorState message={error?.message ?? "Case not found."} onRetry={() => refetch()} />;
+  if (error || !c) return <ErrorState message={error?.message ?? "Case not found."} onRetry={retryUnlessMissing(error, refetch)} />;
 
   const canWork = c.allowedActions.includes("NOTE");
 
