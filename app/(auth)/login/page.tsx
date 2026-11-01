@@ -76,14 +76,14 @@ export default function LoginPage() {
               <Wordmark className="text-navy" />
             </div>
             <div className="rounded-2xl border border-line bg-surface p-7 shadow-lift sm:p-8">
-              <p className="eyebrow">Officer sign-in</p>
-              <h2 className="mt-1.5 text-2xl font-semibold">Welcome back</h2>
-              <p className="mt-1 text-sm text-muted">Sign in with your official email and password.</p>
+              <p className="eyebrow">Try CaseLink</p>
+              <h2 className="mt-1.5 text-2xl font-semibold">Pick an officer to sign in as</h2>
+              <p className="mt-1 text-sm text-muted">No password needed. Each officer sees CaseLink from their own desk. Sign out to try another.</p>
               <Suspense>
                 <LoginForm />
               </Suspense>
             </div>
-            <p className="mt-6 text-center text-xs text-muted">Access is limited to authorised officers. Every action is recorded.</p>
+            <p className="mt-6 text-center text-xs text-muted">All officers, institutions and complaints here are fictional. Every action is recorded in the audit trail.</p>
           </div>
         </section>
       </main>
