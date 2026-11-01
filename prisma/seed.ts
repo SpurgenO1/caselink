@@ -11,6 +11,7 @@ import { addDays, clearClockCache, now, toDateOnly } from "../lib/clock";
 import { authMode } from "../lib/session";
 import { createSupabaseAdminClient } from "../lib/supabase/admin";
 import { scanBridge } from "../lib/services/bridge";
+import { addOverlapExamples } from "./seed-overlaps";
 
 const prisma = new PrismaClient();
 
@@ -574,6 +575,9 @@ async function main() {
   // through the same code the app uses, so demo step 8 is ready.
   const bridged = await scanBridge(prisma, defaultSettings.detection, today);
   console.log(`Bridge suggestions raised: ${bridged}`);
+
+  // Two new complaints through the real save path, so the Overlaps inbox has cards to review.
+  console.log(`Overlap examples added: ${await addOverlapExamples()}`);
 
   const counts = await Promise.all([
     prisma.institution.count(), prisma.case.count(), prisma.caseEvent.count(), prisma.user.count(),
