@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
 import { roleLabel, type Role } from "@/lib/schemas";
 
-// Tells the team that someone opened the demo. NOTIFY_URL is an ntfy.sh topic
-// (https://ntfy.sh/<long random name>): anyone subscribed in the ntfy app gets a push, and with
-// NOTIFY_EMAIL set ntfy.sh also emails a copy (no account needed). Unset, nothing is sent.
+// Tells the team that someone opened the demo, two independent ways (either can be unset):
+//   push:  NOTIFY_URL, an ntfy.sh topic (https://ntfy.sh/<long random name>) for the ntfy app
+//   email: NOTIFY_EMAIL via Resend (RESEND_API_KEY). ntfy.sh refuses anonymous email, and an
+//          Email header made it drop the push too, so email goes separately.
 // Scripts (the rehearsal) are skipped so only real browsers ping.
 
 const COUNTRIES = new Intl.DisplayNames(["en"], { type: "region" });
@@ -61,28 +62,46 @@ function describePlace(req: NextRequest) {
 }
 
 export async function notifyDemoVisit(req: NextRequest, role: Role) {
-  const url = process.env.NOTIFY_URL;
   const agent = req.headers.get("user-agent") ?? "";
-  if (!url || !agent.includes("Mozilla")) return;
+  if (!agent.includes("Mozilla")) return;
 
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date());
-  const place = describePlace(req) || "Unknown (not on Vercel)";
-  const headers: Record<string, string> = { Title: `CaseLink visit: ${roleLabel[role]}`, Tags: "eyes", Priority: "high" };
-  if (process.env.NOTIFY_EMAIL) headers.Email = process.env.NOTIFY_EMAIL;
+  const title = `CaseLink visit: ${roleLabel[role]}`;
+  const place = describePlace(req);
+  const lines = [
+    `Someone signed in to CaseLink as ${roleLabel[role]}.`,
+    `Device: ${describeDevice(agent)}`,
+    `Location: ${place ? `${place} (approximate, from the internet connection)` : "unknown"}`,
+    `Time: ${time} IST`,
+  ];
+  await Promise.all([sendPush(title, lines), sendEmail(title, lines)]);
+}
 
+async function sendPush(title: string, lines: string[]) {
+  const url = process.env.NOTIFY_URL;
+  if (!url) return;
+  await post(url, { Title: title, Tags: "eyes", Priority: "high" }, lines.join("\n"));
+}
+
+async function sendEmail(title: string, lines: string[]) {
+  const to = process.env.NOTIFY_EMAIL;
+  const key = process.env.RESEND_API_KEY;
+  if (!to || !key) return;
+  // Resend's shared sender works without a domain, but only to the address the account signed up with.
+  const from = process.env.NOTIFY_FROM || "CaseLink <onboarding@resend.dev>";
+  await post(
+    "https://api.resend.com/emails",
+    { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    JSON.stringify({ from, to: [to], subject: title, text: lines.join("\n") }),
+  );
+}
+
+async function post(url: string, headers: Record<string, string>, body: string) {
   try {
-    await fetch(url, {
-      method: "POST",
-      headers,
-      body: [
-        `Someone signed in to CaseLink as ${roleLabel[role]}.`,
-        `Device: ${describeDevice(agent)}`,
-        `Location: ${place} (approximate, from the internet connection)`,
-        `Time: ${time} IST`,
-      ].join("\n"),
-      signal: AbortSignal.timeout(5000),
-    });
-  } catch {
+    const res = await fetch(url, { method: "POST", headers, body, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) console.error(`Visit alert to ${new URL(url).host} failed: ${res.status} ${await res.text()}`);
+  } catch (err) {
     // A missed notification must never break sign-in.
+    console.error("Visit alert failed:", err);
   }
 }
